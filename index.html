@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>우리 가족 한눈</title>
+<style>
+body{margin:0;background:#eef5fa;font-family:Arial,sans-serif;color:#234}main{max-width:480px;margin:auto;padding:24px;background:white;min-height:100vh}h1{font-size:27px}.menu{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}button{padding:22px 10px;border:1px solid #d5e4ed;border-radius:14px;background:#f2f9ff;font-size:16px}input{padding:14px;width:100%;box-sizing:border-box;border:1px solid #ccc;border-radius:10px}.notice{margin-top:24px;color:#666;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1>우리 가족 한눈 👨‍👩‍👧‍👦</h1>
+<p>우리 가족에게 필요한 생활정보를 한곳에서 찾아보세요.</p>
+<input placeholder="지역 입력 (예: 서울 성북구)" aria-label="지역 입력">
+<div class="menu">
+<button onclick="show('발달지원·치료센터')">🧩 발달지원·치료센터</button>
+<button onclick="show('정부지원금·복지')">💝 정부지원금·복지</button>
+<button onclick="show('아이와 갈 곳')">🎠 아이와 갈 곳</button>
+<button onclick="show('공영주차장')">🅿️ 공영주차장</button>
+<button onclick="show('야간 병원·약국')">🏥 야간 병원·약국</button>
+</div>
+<h2 id="result">메뉴를 선택해 주세요.</h2>
+<p class="notice">현재는 첫 화면 테스트 버전입니다. 실제 검색 및 공공데이터 연결은 아직 준비 중입니다.</p>
+</main>
+<script>function show(name){document.getElementById("result").textContent=name+" — 데이터 연결 준비 중";}</script>
+</body>
+</html>
