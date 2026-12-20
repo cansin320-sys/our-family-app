@@ -1,60 +1,108 @@
-<!DOCTYPE html>
+<<!DOCTYPE html>
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>우리 가족 한눈</title>
 <style>
-body{margin:0;background:#eef5fa;font-family:Arial,sans-serif;color:#234}main{max-width:480px;margin:auto;padding:24px;background:white;min-height:100vh}h1{font-size:27px}.menu{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}button{padding:22px 10px;border:1px solid #d5e4ed;border-radius:14px;background:#f2f9ff;font-size:16px}input{padding:14px;width:100%;box-sizing:border-box;border:1px solid #ccc;border-radius:10px}.notice{margin-top:24px;color:#666;font-size:13px}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f7fb;color:#243347;font-family:Arial,sans-serif}
+main{max-width:650px;margin:auto;padding:20px}
+h1{font-size:26px}
+.card{background:white;padding:20px;border-radius:16px;margin:15px 0;box-shadow:0 3px 12px #0001}
+label{display:block;margin-top:12px;font-weight:bold}
+select,input{width:100%;padding:12px;margin-top:6px;border:1px solid #ccc;border-radius:9px}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{padding:15px;border:0;border-radius:10px;font-size:15px}
+.menu button{background:#e5efff;color:#18457d}
+.menu button.active{background:#2563eb;color:white}
+.search{width:100%;background:#2563eb;color:white;margin-top:16px}
+a{color:#155ac0}
 </style>
 </head>
 <body>
 <main>
-<h1>우리 가족 한눈 👨‍👩‍👧‍👦</h1>
-<p>우리 가족에게 필요한 생활정보를 한곳에서 찾아보세요.</p>
-<input placeholder="지역 입력 (예: 서울 성북구)" aria-label="지역 입력">
+<h1>👨‍👩‍👦‍👦 우리 가족 한눈</h1>
+<p>가족에게 필요한 생활정보를 한눈에!</p>
+<div class="card">
+<h2>우리 가족 맞춤 검색</h2>
+<label for="region">지역 선택</label>
+<select id="region">
+<option value="">지역을 선택하세요</option>
+<option>서울</option><option>경기</option>
+<option>인천</option><option>부산</option>
+<option>대구</option><option>울산</option>
+<option>대전</option><option>광주</option>
+<option>세종</option><option>강원</option>
+<option>충북</option><option>충남</option>
+<option>전북</option><option>전남</option>
+<option>경북</option><option>경남</option>
+<option>제주</option>
+</select>
+<label for="district">상세 지역</label>
+<input id="district" placeholder="예: 성북구, 동구">
+<label for="age">아이 나이</label>
+<select id="age">
+<option value="">선택 안 함</option>
+<option>0세</option><option>1세</option>
+<option>2세</option><option>3세</option>
+<option>4세</option><option>5세</option>
+<option>6세 이상</option>
+</select>
+</div>
+<div class="card">
+<h2>찾을 정보</h2>
 <div class="menu">
-<button onclick="show('발달지원·치료센터')">🧩 발달지원·치료센터</button>
-<button onclick="show('정부지원금·복지')">💝 정부지원금·복지</button>
-<button onclick="show('아이와 갈 곳')">🎠 아이와 갈 곳</button>
-<button onclick="show('공영주차장')">🅿️ 공영주차장</button>
-<button onclick="show('야간 병원·약국')">🏥 야간 병원·약국</button>
+<button data-type="center">🧩 발달지원센터</button>
+<button data-type="benefit">💝 정부지원금</button>
+<button data-type="outing">🎡 가족 나들이</button>
+<button data-type="parking">🅿️ 공영주차장</button>
+<button data-type="medical">🏥 야간 병원·약국</button>
 </div>
-<h2 id="result">메뉴를 선택해 주세요.</h2>
-<p class="notice">현재는 첫 화면 테스트 버전입니다. 실제 검색 및 공공데이터 연결은 아직 준비 중입니다.</p>
+<button class="search" id="search">맞춤 검색하기</button>
+</div>
+<div class="card" id="result">지역과 메뉴를 선택해 주세요.</div>
+<p>검색 결과는 외부 지도에서 확인합니다. 운영시간과 지원 자격은 별도 확인이 필요합니다. 응급상황에는 119로 연락하세요.</p>
 </main>
-<script>function show(name){document.getElementById("result").textContent=name+" — 데이터 연결 준비 중";}</script>
-<div style="padding:15px;margin:15px 0">
-  <h2>우리 가족 맞춤 검색</h2>
-  <select id="region">
-    <option value="">지역 선택</option>
-    <option>서울</option>
-    <option>경기</option>
-    <option>인천</option>
-    <option>부산</option>
-    <option>울산</option>
-    <option>경남</option>
-  </select>
-  <select id="age">
-    <option value="">아이 나이 선택</option>
-    <option>0세</option>
-    <option>1세</option>
-    <option>2세</option>
-    <option>3세</option>
-    <option>4세</option>
-    <option>5세</option>
-    <option>6세 이상</option>
-  </select>
-  <button onclick="familySearch()">맞춤 검색</button>
-  <p id="family-result"></p>
-</div>
 <script>
-function familySearch(){
-  const region=document.getElementById('region').value;
-  const age=document.getElementById('age').value;
-  document.getElementById('family-result').textContent =
-    region && age ? region+' / '+age+' 맞춤 정보 준비 중' : '지역과 나이를 선택해 주세요.';
+let selected="";
+document.querySelectorAll("[data-type]").forEach(btn=>{
+btn.onclick=()=>{
+selected=btn.dataset.type;
+document.querySelectorAll("[data-type]").forEach(b=>{
+b.classList.toggle("active",b===btn);
+});
+};
+});
+document.getElementById("search").onclick=()=>{
+const region=document.getElementById("region").value;
+const district=document.getElementById("district").value.trim();
+const age=document.getElementById("age").value;
+const result=document.getElementById("result");
+result.replaceChildren();
+if(!region||!selected){
+result.textContent="지역과 메뉴를 먼저 선택해 주세요.";
+return;
 }
-    </script>
+const terms={
+center:"아동 발달지원 치료센터",
+benefit:"아동 복지 지원금",
+outing:"아이와 가볼만한 곳",
+parking:"공영주차장",
+medical:"야간 진료 병원 약국"
+};
+const query=[region,district,
+["center","benefit","outing"].includes(selected)?age:"",
+terms[selected]].filter(Boolean).join(" ");
+const p=document.createElement("p");
+p.textContent="선택한 조건으로 지도 검색을 열어주세요.";
+const link=document.createElement("a");
+link.href="https://map.naver.com/p/search/"+encodeURIComponent(query);
+link.target="_blank";
+link.rel="noopener noreferrer";
+link.textContent="네이버 지도 검색 결과 열기";
+result.append(p,link);
+};
+</script>
 </body>
-</html>
+</html> 
