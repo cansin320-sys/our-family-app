@@ -57,7 +57,9 @@ a{color:#155ac0}
 <button data-type="benefit">💝 정부지원금</button>
 <button data-type="outing">🎡 가족 나들이</button>
 <button data-type="parking">🅿️ 공영주차장</button>
-<button data-type="medical">🏥 야간 병원·약국</button>
+<button data-type="medical">🏥 야간 병원·약국</button><button data-type="childcare">🏫 어린이집</button>
+<button data-type="nursing">🏡 요양원</button>
+<button data-type="hospital">🏥 요양병원</button>
 </div>
 <button class="search" id="search">맞춤 검색하기</button>
 </div>
@@ -89,7 +91,9 @@ center:"아동 발달지원 치료센터",
 benefit:"아동 복지 지원금",
 outing:"아이와 가볼만한 곳",
 parking:"공영주차장",
-medical:"야간 진료 병원 약국"
+medical:"야간 진료 병원 약국",childcare:"어린이집",
+nursing:"요양원",
+hospital:"요양병원"
 };
 const query=[region,district,
 ["center","benefit","outing"].includes(selected)?age:"",
