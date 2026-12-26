@@ -93,7 +93,8 @@ const note=document.createElement("p");note.textContent="아래는 공식 정보
 result.append(heading,conditions,note);
 for(const [name,url,description] of [
 ["정부24 보조금24","https://www.gov.kr/portal/rcvfvrSvc/main","지역 및 가족 조건에 맞는 지원사업 확인"],
-["복지로","https://www.bokjiro.go.kr/","복지서비스 찾기 및 온라인 신청"]
+["복지로","https://www.bokjiro.go.kr/","복지서비스 찾기 및 온라인 신청"],
+["네이버 지도 검색 결과 열기","https://map.naver.com/p/search/"+encodeURIComponent([region,district,age,"아동 복지 지원금"].filter(Boolean).join(" ")),"기존 지도 검색 (지원 자격 확인용 아님)"]
 ]){
 const p=document.createElement("p"),a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=name;p.append(a,document.createTextNode(" — "+description));result.append(p);
 }
