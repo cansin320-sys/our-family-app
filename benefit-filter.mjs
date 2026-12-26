@@ -10,5 +10,5 @@ export function filterBenefits(items,{region="",district="",age=null}={}){
   if(n!==null&&Number.isFinite(x.minAge)&&n<x.minAge)return false;
   if(n!==null&&Number.isFinite(x.maxAge)&&n>x.maxAge)return false;
   return true;
- }).map(x=>({...x,eligibility:"공식 자격 조건 확인 필요"}));
+ }).map(x=>({...x,matchStatus:region&&(x.region===region||x.region==="전국")&&(!x.district||x.district===district)&&n!==null&&Number.isFinite(x.minAge)&&Number.isFinite(x.maxAge)?"관련 사업":"추가 확인",eligibility:"공식 자격 조건 확인 필요"}));
 }
