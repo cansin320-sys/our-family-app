@@ -100,12 +100,12 @@ result.append(list);
 const requestId=Symbol();result.requestId=requestId;
 const demo=new URLSearchParams(location.search).get("demo")==="1";
 if(demo){
-const sample=[{name:"모의 전국 아동사업",region:"전국",minAge:0,maxAge:5},{name:"모의 조건 미확인 사업"}];
+const sample=[{name:"[시험용] 전국 공통",region:"전국",minAge:0,maxAge:18},{name:"[시험용] 성북구 사업",region:"서울",district:"성북구",minAge:0,maxAge:5},{name:"[시험용] 대구 사업",region:"대구",minAge:0,maxAge:5},{name:"[시험용] 나이 제한",region:"전국",minAge:0,maxAge:2},{name:"[시험용] 조건 미확인"}];
 const rows=filterBenefits(sample,{region,district,age:/^\d+세$/.test(age)?parseInt(age):null});
 status.textContent="모의 데이터 — 실제 지원사업 아님";
 for(const group of ["관련 사업","추가 확인"]){
 const h=document.createElement("h4");h.textContent=group;list.append(h);
-for(const item of rows.filter(x=>x.matchStatus===group)){const p=document.createElement("p");p.textContent=item.name+" · "+item.eligibility;list.append(p);}
+for(const item of rows.filter(x=>x.matchStatus===group)){const p=document.createElement("p");p.textContent=item.name+" · "+item.eligibility;const b=document.createElement("button");b.disabled=true;b.textContent="시험용 — 신청 불가";list.append(p,b);}
 }
 if(!rows.length)status.textContent="모의 검색 결과 없음";
 }else{status.textContent="실제 데이터 서버 미연결 — 공식 신청처에서 확인하세요.";}
