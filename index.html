@@ -42,13 +42,7 @@ a{color:#155ac0}
 <label for="district">상세 지역</label>
 <input id="district" placeholder="예: 성북구, 동구">
 <label for="age">아이 나이</label>
-<select id="age">
-<option value="">선택 안 함</option>
-<option>0세</option><option>1세</option>
-<option>2세</option><option>3세</option>
-<option>4세</option><option>5세</option>
-<option>6세</option><option>7세</option><option>8세</option><option>9세</option><option>10세</option><option>11세</option><option>12세</option><option>13세</option><option>14세</option><option>15세</option><option>16세</option><option>17세</option><option>18세</option><option>19세 이상</option>
-</select>
+<input id="age" type="text" inputmode="numeric" placeholder="만 나이 (선택 입력)">
 </div>
 <div class="card">
 <h2>찾을 정보</h2>
@@ -80,9 +74,10 @@ b.classList.toggle("active",b===btn);
 document.getElementById("search").onclick=async()=>{
 const region=document.getElementById("region").value;
 const district=document.getElementById("district").value.trim();
-const age=document.getElementById("age").value;
+const age=document.getElementById("age").value.trim();
 const result=document.getElementById("result");
 result.replaceChildren();
+if(age!==""&&(!/^\d+$/.test(age)||!Number.isSafeInteger(Number(age)))){result.textContent="만 나이는 0 이상의 정수로 입력해 주세요.";return;}
 if(!region||!selected){
 result.textContent="지역과 메뉴를 먼저 선택해 주세요.";
 return;
@@ -101,7 +96,7 @@ const requestId=Symbol();result.requestId=requestId;
 const demo=new URLSearchParams(location.search).get("demo")==="1";
 if(demo){
 const sample=[{name:"[시험용] 전국 공통",region:"전국",minAge:0,maxAge:18},{name:"[시험용] 성북구 사업",region:"서울",district:"성북구",minAge:0,maxAge:5},{name:"[시험용] 대구 사업",region:"대구",minAge:0,maxAge:5},{name:"[시험용] 나이 제한",region:"전국",minAge:0,maxAge:2},{name:"[시험용] 조건 미확인"}];
-const rows=filterBenefits(sample,{region,district,age:/^\d+세$/.test(age)?parseInt(age):age==="19세 이상"?19:null});
+const rows=filterBenefits(sample,{region,district,age:age===""?null:Number(age)});
 status.textContent="모의 데이터 — 실제 지원사업 아님";
 for(const group of ["관련 사업","추가 확인"]){
 const h=document.createElement("h4");h.textContent=group;list.append(h);
