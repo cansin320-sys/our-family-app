@@ -1,4 +1,4 @@
-<<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
@@ -64,7 +64,7 @@ a{color:#155ac0}
 <button class="search" id="search">맞춤 검색하기</button>
 </div>
 <div class="card" id="result">지역과 메뉴를 선택해 주세요.</div>
-<p>검색 결과는 외부 지도에서 확인합니다. 운영시간과 지원 자격은 별도 확인이 필요합니다. 응급상황에는 119로 연락하세요.</p>
+<p>정부지원금은 공식 사이트에서, 다른 검색 결과는 외부 지도에서 확인합니다. 운영시간과 지원 자격은 별도 확인이 필요합니다. 응급상황에는 119로 연락하세요.</p>
 </main>
 <script>
 let selected="";
@@ -84,6 +84,19 @@ const result=document.getElementById("result");
 result.replaceChildren();
 if(!region||!selected){
 result.textContent="지역과 메뉴를 먼저 선택해 주세요.";
+return;
+}
+if(selected==="benefit"){
+const heading=document.createElement("h3");heading.textContent="정부지원금 공식 정보 찾기";
+const conditions=document.createElement("p");conditions.textContent=[region,district,age||"나이 미선택"].filter(Boolean).join(" · ");
+const note=document.createElement("p");note.textContent="아래는 공식 정보 검색 안내입니다. 지원 대상, 금액, 신청 기간 및 자격은 공식 사이트에서 확인하세요. 자동 자격 판정이나 실시간 지원사업 조회는 아직 제공하지 않습니다.";
+result.append(heading,conditions,note);
+for(const [name,url,description] of [
+["정부24 보조금24","https://www.gov.kr/portal/rcvfvrSvc/main","지역 및 가족 조건에 맞는 지원사업 확인"],
+["복지로","https://www.bokjiro.go.kr/","복지서비스 찾기 및 온라인 신청"]
+]){
+const p=document.createElement("p"),a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=name;p.append(a,document.createTextNode(" — "+description));result.append(p);
+}
 return;
 }
 const terms={
