@@ -47,7 +47,7 @@ a{color:#155ac0}
 <option>0세</option><option>1세</option>
 <option>2세</option><option>3세</option>
 <option>4세</option><option>5세</option>
-<option>6세 이상</option>
+<option>6세</option><option>7세</option><option>8세</option><option>9세</option><option>10세</option><option>11세</option><option>12세</option><option>13세</option><option>14세</option><option>15세</option><option>16세</option><option>17세</option><option>18세</option><option>19세 이상</option>
 </select>
 </div>
 <div class="card">
@@ -101,7 +101,7 @@ const requestId=Symbol();result.requestId=requestId;
 const demo=new URLSearchParams(location.search).get("demo")==="1";
 if(demo){
 const sample=[{name:"[시험용] 전국 공통",region:"전국",minAge:0,maxAge:18},{name:"[시험용] 성북구 사업",region:"서울",district:"성북구",minAge:0,maxAge:5},{name:"[시험용] 대구 사업",region:"대구",minAge:0,maxAge:5},{name:"[시험용] 나이 제한",region:"전국",minAge:0,maxAge:2},{name:"[시험용] 조건 미확인"}];
-const rows=filterBenefits(sample,{region,district,age:/^\d+세$/.test(age)?parseInt(age):null});
+const rows=filterBenefits(sample,{region,district,age:/^\d+세$/.test(age)?parseInt(age):age==="19세 이상"?19:null});
 status.textContent="모의 데이터 — 실제 지원사업 아님";
 for(const group of ["관련 사업","추가 확인"]){
 const h=document.createElement("h4");h.textContent=group;list.append(h);
