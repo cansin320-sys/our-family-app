@@ -1,0 +1,14 @@
+// Normalize only explicitly known constraints; unknowns are never eligibility decisions.
+export function filterBenefits(items,{region="",district="",age=null}={}){
+ if(!Array.isArray(items)) throw new TypeError("Invalid benefit list");
+ const n=age===null||age===""?null:Number(age);
+ if(n!==null&&(!Number.isInteger(n)||n<0)) throw new TypeError("Invalid age");
+ return items.filter(x=>{
+  if(!x||typeof x!=="object") return false;
+  if(region&&x.region&&x.region!=="전국"&&x.region!==region)return false;
+  if(district&&x.district&&x.district!==district)return false;
+  if(n!==null&&Number.isFinite(x.minAge)&&n<x.minAge)return false;
+  if(n!==null&&Number.isFinite(x.maxAge)&&n>x.maxAge)return false;
+  return true;
+ }).map(x=>({...x,eligibility:"공식 자격 조건 확인 필요"}));
+}
