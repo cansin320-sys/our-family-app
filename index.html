@@ -103,7 +103,19 @@ const h=document.createElement("h4");h.textContent=group;list.append(h);
 for(const item of rows.filter(x=>x.matchStatus===group)){const p=document.createElement("p");p.textContent=item.name+" · "+item.eligibility;const b=document.createElement("button");b.disabled=true;b.textContent="시험용 — 신청 불가";list.append(p,b);}
 }
 if(!rows.length)status.textContent="모의 검색 결과 없음";
-}else{status.textContent="실제 데이터 서버 미연결 — 공식 신청처에서 확인하세요.";}
+}else{
+status.textContent="공식 지원사업 서버 조회 중…";
+try{
+const response=await fetch("https://benefit-worker-test.cansin320.workers.dev/",{signal:AbortSignal.timeout(15000)});
+if(!response.ok)throw new Error("HTTP "+response.status);
+const payload=await response.json();
+const rows=[payload,payload.data,payload.data?.data,payload.items].find(Array.isArray);
+if(!rows)throw new Error("응답 형식 확인 필요");
+if(result.requestId!==requestId||!list.isConnected)return;
+status.textContent="서버 응답 "+rows.length+"건 (전체 검색 및 자격 판정 미검증)";
+for(const item of rows){const name=item["서비스명"]??item.serviceName??item.name;if(typeof name!=="string")continue;const p=document.createElement("p");p.textContent=name+" — 공식 자격 확인 필요";list.append(p);}
+}catch(e){if(list.isConnected)status.textContent="서버 조회 실패 — 공식 신청처에서 확인하세요.";}
+}
 
 for(const [name,url,description] of [
 ["정부24 보조금24","https://www.gov.kr/portal/rcvfvrSvc/main","지역 및 가족 조건에 맞는 지원사업 확인"],
