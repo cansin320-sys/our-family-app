@@ -31,6 +31,12 @@ export async function handleRequest(request,env,fetcher=fetch,cache=null,ctx=nul
   const data=await res.json();
   if(!Array.isArray(data.data))return response({status:"UPSTREAM_FORMAT_ERROR"},502);
   if(Number(data.page)!==page)return response({status:"UPSTREAM_PAGE_MISMATCH"},502);
+  // Some upstream versions echo perPage/currentCount; reject inconsistent metadata
+  // rather than treating a fixed five-row response as the requested page size.
+  if((data.perPage!==undefined&&Number(data.perPage)!==perPage)||data.data.length>perPage)
+    return response({status:"UPSTREAM_PAGE_SIZE_MISMATCH"},502);
+  if(data.currentCount!==undefined&&Number(data.currentCount)!==data.data.length)
+    return response({status:"UPSTREAM_COUNT_MISMATCH"},502);
   const totalCount=Number(data.totalCount);
   if(!Number.isSafeInteger(totalCount)||totalCount<0)return response({status:"UPSTREAM_FORMAT_ERROR"},502);
   const output=response({status:"OK",source:"정부24",page,perPage,totalCount,received:data.data.length,data:data.data},200,true);
