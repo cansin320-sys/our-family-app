@@ -284,7 +284,7 @@ export function rankBenefits(rows,{region="",district="",age=null,keyword="",fam
     const matched=!keyword.trim()||keyword.trim().split(/\s+/).every(s=>all.toLowerCase().includes(s.toLowerCase()));
     const familyMatch=familyCategory===null|| (familyCategory==="all"?groups.length>0:groups.includes(familyCategory));
     return {row,index,score,tags,groups,matched:matched&&familyMatch&&(!region||scope.kind!=="local"||scope.regions.includes(region))};
-  }).filter(x=>x.matched).sort((a,b)=>b.score-a.score||a.index-b.index);
+  }).filter(x=>x.matched).sort((a,b)=>(b.tags.includes('전국 공통')?1:0)-(a.tags.includes('전국 공통')?1:0)||b.score-a.score||a.index-b.index);
 }
 export function officialLink(value){
   try{const u=new URL(value);return u.protocol==="https:"&&!u.username&&!u.password&&(u.hostname==="gov.kr"||u.hostname.endsWith(".gov.kr")||u.hostname==="bokjiro.go.kr"||u.hostname.endsWith(".bokjiro.go.kr"))?u.href:null;}catch{return null;}
@@ -361,7 +361,7 @@ function addRanks(previousLength){
  if(rows.length===previousLength)return;
  const added=rankBenefits(rows.slice(previousLength),rankingOptions);
  for(const entry of added)entry.index+=previousLength;
- ranked.push(...added);ranked.sort((a,b)=>b.score-a.score||a.index-b.index);
+ ranked.push(...added);ranked.sort((a,b)=>(b.tags.includes('전국 공통')?1:0)-(a.tags.includes('전국 공통')?1:0)||b.score-a.score||a.index-b.index);
 }
 function isComplete(){return !blocked&&total!==null&&rows.length===total;}
 function addField(parent,label,value){
