@@ -201,39 +201,46 @@ function matchesAgeHint(text,age){
   }
   return found;
 }
-export const FAMILY_CATEGORIES=[["senior","어르신"],["parent","엄마·아빠"],["young","영유아·아동"],["student","학생"],["household","가족 공통"]];
+export const FAMILY_CATEGORIES=[["senior","할아버지·할머니"],["parent","엄마·아빠"],["young","영유아·아동"],["student","학생"],["household","가족 공통"]];
 export function classifyFamilyBenefit(row){
- const title=String(row["서비스명"]??row.name??"");
- const target=String(row["지원대상"]??"");
- const summary=String(row["서비스목적요약"]??"");
- const content=String(row["지원내용"]??"");
- const user=String(row["사용자구분"]??"");
- const clean=s=>s.replace(/\s+/g,"");
- const name=clean(title), audience=clean(target), purpose=clean(summary+" "+content);
- // Institutional grants are not household benefits, even if children or seniors ultimately use the facilities.
- if(/법인|시설|단체|기업|사업자/.test(user)&&! /개인|가구|가족/.test(user))return [];
+ const clean=s=>String(s??"").replace(/\s+/g,"");
+ const name=clean(row["서비스명"]??row.name), audience=clean(row["지원대상"]), user=clean(row["사용자구분"]);
+ // Only directly named beneficiaries or explicit recipient eligibility qualify.
+ if(/법인|시설|단체|기업|사업자/.test(user)&&!/개인|가구|가족/.test(user))return [];
  if(/포상금|표창|유해소재|유전자채취|센터운영|운영비|운영지원|기관운영|시설설치|시설확충|시설개선|시설현대화|기관지정|기관인증|기관평가|시설장비|종사자처우|종사자인건비|사업장지원|기업지원|사업자지원|법인지원|단체지원|위탁운영|연구개발|기술개발|생산장비|어선건조|어선장비|양식시설|영농자재|농기계|스마트팜|수출지원|창업기업|소상공인|정책자금|농업경영|어업경영/.test(name))return [];
- const groups=[
- ["senior",/노인|어르신|고령자|고령층|경로|기초연금|장기요양|치매|노후|65세이상|만65세|정년퇴직/],
- ["parent",/임산부|임신|난임|출산|산모|산후|부모|양육|육아|가임|배우자|한부모|청년|중장년|구직자|실업|취업준비|취업성공|직업훈련|근로장려|근로[·ㆍ・]?자녀장려금|자녀장려금|근로자|고용보험|출산휴가|육아휴직|여성가장|경력단절/],
- ["young",/영유아|신생아|영아|유아|아동|어린이|보육|어린이집|유치원|아이돌봄|아동수당|부모급여|첫만남이용권|발달재활|언어발달|미취학|육아|양육|출산/],
- ["student",/학생|청소년|초등|중학생|고등학생|중고등|초중고|대학생|대학원생|학자금|장학금|교육급여|교육비|학교밖|방과후|교복|입학준비|입학축하|학교급식|학습지원/],
- ["household",/가족|가구|세대|다자녀|한부모|다문화|저소득|취약계층|기초생활|차상위|생계급여|주거급여|의료급여|긴급복지|긴급생계|생계비|생활비|생활지원금|생활안정|주거|전세|월세|임대주택|주택구입|에너지바우처|난방비|전기요금|가스요금|수도요금|공공요금|통신비|공과금|장애인|장애수당|장애연금|의료비|치료비|진료비|검진|예방접종|건강보험|재난지원금|재해구호|돌봄|간병|문화누리|건강생활|식품지원|급식지원/]
- ];
- const titleGroups=groups.filter(([,pattern])=>pattern.test(name)).map(([key])=>key);
- // Industry programmes are excluded unless the title explicitly concerns household welfare.
- const industry=/해양|수산|어촌|귀어|귀농|귀촌|어가|어업인|어업|어선|선원|양식업|양식장|선박|농업인|농업|농가|농축산|축산|영농|농어업|임업|산림산업|기업|산업|제조업|사업자|창업|경영|수출|농촌개발|도시개발|인프라|연구사업/;
- const personalWelfare=/자녀|학생|장학|학자금|출산|임신|육아|보육|의료비|치료비|건강검진|연금|주거|생계비|생활비|돌봄|간병|교육비|급식|복지급여|재해구호/;
- if(industry.test(name)&&!personalWelfare.test(name))return [];
- const audienceGroups=groups.filter(([,pattern])=>pattern.test(audience)).map(([key])=>key);
- // Generic recipients alone do not make an industry or unrelated programme a family service.
- const householdService=/수당|급여|지원금|보조금|장려금|지원비|장학|바우처|감면|할인|대여|융자|급식|상담|돌봄|간병|치료|진료|검진|교육|훈련|주택|주거|생활안정|복지|취업|보건|건강|재활|이용권|요금|보험료|무료|지원서비스|지원사업|지원/;
- const purposeGroups=groups.filter(([,pattern])=>pattern.test(purpose)).map(([key])=>key);
  const institutionalAudience=/^(?:지원대상[:：]?)?(?:법인|시설|단체|기업|기관|사업자|사업장|지자체|학교|어린이집|유치원)(?:등|및|또는|에|을|를|인|으로|$)/;
  if(institutionalAudience.test(audience)&&!/개인|가구|가족|이용자|학생|주민|부모|자녀/.test(audience))return [];
- if(titleGroups.length)return [...new Set([...titleGroups,...audienceGroups.filter(key=>key!=="household")])];
- if(householdService.test(name)&&audienceGroups.length&&purposeGroups.length)return [...new Set([...audienceGroups,...purposeGroups])];
- return [];
+ const industry=/해양|수산|어촌|귀어|귀농|귀촌|어가|어업인|어업|어선|선원|양식업|양식장|선박|농업인|농업|농가|농축산|축산|영농|농어업|임업|산림산업|기업|산업|제조업|사업자|창업|경영|수출|농촌개발|도시개발|인프라|연구사업/;
+ if(industry.test(name)&&!/자녀|학생|장학|학자금|출산|임신|육아휴직|보육|의료비|치료비|건강검진|연금|주거|생계비|생활비|돌봄|간병|교육비|급식|복지급여/.test(name))return [];
+ const senior=/노인|어르신|고령자|고령층|할아버지|할머니|경로우대|기초연금|장기요양|노인성질환|65세이상|만65세이상|70세이상|75세이상|80세이상/;
+ const parent=/임산부|임신부|임신|난임|출산|산모|산후|(?<!한)부모|엄마|아빠|모성|육아휴직|육아기근로시간단축|배우자출산휴가|부모급여|자녀장려금/;
+ const young=/영유아|신생아|영아|유아|아동|어린이|어린이집|유치원|보육료|누리과정|아이돌봄|아동수당|첫만남이용권|미취학|취학전/;
+ const student=/학생|초등학교|초등학생|중학교|중학생|고등학교|고등학생|중고등학생|초중고|대학생|대학원생|학자금|장학금|교복|학교급식|입학준비금|입학축하금/;
+ const household=/가족|가구|세대|다자녀|다문화가정|한부모가정|한부모가족|조손가정|신혼부부/;
+ function explicit(text){
+   const groups=[];
+   if(senior.test(text))groups.push("senior");
+   if(parent.test(text))groups.push("parent");
+   if(young.test(text))groups.push("young");
+   if(student.test(text))groups.push("student");
+   if(household.test(text)&&!/가족돌봄청년|가구원개인|가구원중/.test(text))groups.push("household");
+   return groups;
+ }
+ // A programme's specific purpose wins over incidental family words in its description.
+ // Student/child/parent/senior programmes are not copied into the generic family list.
+ const titleGroups=explicit(name);
+ if(/배우자출산휴가|육아휴직|육아기근로시간단축|부모급여|부모교육|난임|산후|임산부/.test(name))return ["parent"];
+ if(/아동수당|첫만남이용권|보육료|아이돌봄|어린이집|유치원/.test(name))return ["young"];
+ if(/학자금|장학금|교복|학교급식|입학준비금|입학축하금/.test(name)&&!senior.test(name))return ["student"];
+ if(/한부모가족|조손가정|다문화가족|다자녀가구/.test(name)&&titleGroups.length===1)return ["household"];
+ const specific=titleGroups.filter(key=>key!=="household");
+ if(specific.length===1)return specific;
+ if(specific.length>1)return [];
+ if(titleGroups.includes("household"))return ["household"];
+ // For non-specific titles require unambiguous direct eligibility, not summary/content keywords.
+ if(!/지원|수당|급여|장려금|바우처|감면|할인|장학|돌봄|복지|검진|진료|상담|교육|주거|이용권|요금|서비스|대여|융자/.test(name))return [];
+ const targetGroups=explicit(audience);
+ return targetGroups.length===1?targetGroups:[];
 }
 export function rankBenefits(rows,{region="",district="",age=null,keyword="",familyCategory=null}={}){
   const tokens=district.trim().split(/\s+/).filter(t=>t&&regionNames.get(t)!==region);
@@ -294,7 +301,7 @@ return;
 if(selected==="benefit"){
 const heading=document.createElement("h3");heading.textContent="정부지원금";
 const conditions=document.createElement("p");conditions.textContent=[region,district,age===""?"나이 미선택":"만 "+Number(age)+"세"].filter(Boolean).join(" · ");
-const note=document.createElement("p");note.textContent="가족을 선택하면 해당 지원사업이 자동으로 모두 조회돼요. 지역과 나이는 정렬에 활용하며, 지원 자격은 공식 안내에서 확인하세요.";
+const note=document.createElement("p");note.textContent="가족 구성원을 선택하면 그 대상에 직접 해당하는 지원사업만 표시해요. 지역과 나이는 정렬에 활용하며, 지원 자격은 공식 안내에서 확인하세요.";
 result.append(heading,conditions,note);
 const list=document.createElement("section");
 const status=document.createElement("p");status.setAttribute("role","status");status.className="benefit-status";status.textContent="지원사업을 불러옵니다…";list.append(status);
@@ -309,9 +316,9 @@ const requestId=Symbol();result.requestId=requestId;
 {
 const familyHeading=document.createElement("p");familyHeading.className="family-count";familyHeading.textContent="가족 구성원 선택";
 const familyTabs=document.createElement("div");familyTabs.className="family-tabs";familyTabs.setAttribute("role","group");familyTabs.setAttribute("aria-label","가족 구성원 선택");
-let category="all";
+let category=null;
 const familyButtons=new Map();
-for(const [value,label] of [["all","가족 지원 전체"],...FAMILY_CATEGORIES]){
+for(const [value,label] of FAMILY_CATEGORIES){
  const button=document.createElement("button");button.type="button";button.textContent=label;
  button.setAttribute("aria-pressed",String(value===category));
  familyButtons.set(value,button);familyTabs.append(button);
@@ -372,17 +379,17 @@ function card(entry){
 }
 function draw(){
  if(!active())return;
- const visible=category==="all"?ranked:ranked.filter(entry=>entry.groups.includes(category));
+ const visible=category===null?[]:ranked.filter(entry=>entry.groups.includes(category));
  const complete=isComplete();
  const count=rows.length.toLocaleString("ko-KR"), totalCount=total===null?"":total.toLocaleString("ko-KR");
- const label=category==="all"?"가족 지원 전체":FAMILY_CATEGORIES.find(([key])=>key===category)[1];
+ const label=FAMILY_CATEGORIES.find(([key])=>key===category)?.[1]??"";
  status.setAttribute("data-warning",String(Boolean(lastError)));
  status.textContent=(total===null&&!rows.length?"정부24 목록을 불러옵니다.":"전체 원본 "+(totalCount?totalCount+"건 중 ":"")+count+"건 확인")+
    (busy?(retrying?" · 연결 지연으로 재시도 중":" · 전체 조회 중"):complete?" · 전체 조회 완료":stopped?" · 조회 중지됨":rows.length?" · 일부만 조회됨":"")+
    (lastError?"\n"+lastError:"");
- hits.textContent=label+" "+visible.length.toLocaleString("ko-KR")+"건"+(complete?"":" (현재까지 확인)");
+ hits.textContent=category===null?"":label+" "+visible.length.toLocaleString("ko-KR")+"건"+(complete?"":" (현재까지 확인)");
  emptyMessage.hidden=visible.length!==0;
- emptyMessage.textContent=busy?"해당 지원사업을 계속 찾고 있어요.":complete?"선택한 분류에 맞는 지원사업이 확인되지 않았어요.":"아직 조회된 자료에는 해당 지원사업이 없어요. 전체 목록을 확인하지 못했습니다.";
+ emptyMessage.textContent=category===null?"가족 구성원을 선택해 주세요.":busy?"해당 지원사업을 계속 찾고 있어요.":complete?"선택한 분류에 맞는 지원사업이 확인되지 않았어요.":"아직 조회된 자료에는 해당 지원사업이 없어요. 전체 목록을 확인하지 못했습니다.";
  // Keep existing cards in place wherever possible so scrolling and expanded details stay usable.
  let position=0;
  for(const entry of visible){
