@@ -230,6 +230,7 @@ export function classifyFamilyBenefit(row){
  // A programme's specific purpose wins over incidental family words in its description.
  // Student/child/parent/senior programmes are not copied into the generic family list.
  const titleGroups=explicit(name);
+ if(parent.test(name)&&(/의료기관지원|의료기관설치|강사지원|강사양성|홍보지원|홍보사업|캠페인|기관지원|인력양성/.test(name)||/^(?:지원대상[:：]?)?(?:의료기관|병원|강사|교육기관|사업수행기관)(?:등|및|$)/.test(audience)))return [];
  if(/배우자출산휴가|육아휴직|육아기근로시간단축|부모급여|부모교육|난임|산후|임산부/.test(name))return ["parent"];
  if(/아동수당|첫만남이용권|보육료|아이돌봄|어린이집|유치원/.test(name))return ["young"];
  if(/학자금|장학금|교복|학교급식|입학준비금|입학축하금/.test(name)&&!senior.test(name))return ["student"];
