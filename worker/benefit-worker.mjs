@@ -16,7 +16,7 @@ export async function handleRequest(request,env,fetcher=fetch,cache=null,ctx=nul
  if(conditions&&(!id||!/^[A-Za-z0-9_-]{1,64}$/.test(id)))return response({status:"INVALID_SERVICE_ID"},400);
  const key=keyValue(env.BENEFIT_API_KEY);
  if(!key)return response({status:"KEY_REQUIRED"},503);
- const cacheURL=new URL(url.origin+"/__benefit_cache_v1");
+ const cacheURL=new URL(url.origin+"/__benefit_cache_v2");
  cacheURL.searchParams.set("resource",list?"list":"conditions");cacheURL.searchParams.set("page",String(page));cacheURL.searchParams.set("perPage",String(perPage));
  if(conditions)cacheURL.searchParams.set("serviceId",id);
  const cacheKey=new Request(cacheURL.toString());
@@ -38,7 +38,14 @@ export async function handleRequest(request,env,fetcher=fetch,cache=null,ctx=nul
   if(data.currentCount!==undefined&&Number(data.currentCount)!==data.data.length)
     return response({status:"UPSTREAM_COUNT_MISMATCH"},502);
   const totalCount=Number(data.totalCount);
-  if(!Number.isSafeInteger(totalCount)||totalCount<0)return response({status:"UPSTREAM_FORMAT_ERROR"},502);
+  if(!/^\d+$/.test(String(data.totalCount))||!Number.isSafeInteger(totalCount))return response({status:"UPSTREAM_FORMAT_ERROR"},502);
+  // Only the unfiltered list uses totalCount as the expected number of records.
+  if(list){
+    const expected=Math.min(perPage,Math.max(0,totalCount-(page-1)*perPage));
+    if(data.data.length!==expected)return response({status:"UPSTREAM_INCOMPLETE_PAGE"},502);
+    const ids=data.data.map(row=>String(row?.["서비스ID"]??"").trim());
+    if(ids.includes("")||new Set(ids).size!==ids.length)return response({status:"UPSTREAM_INVALID_IDS"},502);
+  }
   const output=response({status:"OK",source:"정부24",page,perPage,totalCount,received:data.data.length,data:data.data},200,true);
   if(cache&&ctx){try{ctx.waitUntil(cache.put(cacheKey,output.clone()).catch(()=>{}));}catch{}}
   return output;

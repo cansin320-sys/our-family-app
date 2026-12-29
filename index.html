@@ -11,6 +11,7 @@ main{max-width:650px;margin:auto;padding:20px}
 h1{font-size:26px}
 .card{background:white;padding:20px;border-radius:16px;margin:15px 0;box-shadow:0 3px 12px #0001}
 label{display:block;margin-top:12px;font-weight:bold}
+[hidden]{display:none!important}
 select,input{width:100%;padding:12px;margin-top:6px;border:1px solid #ccc;border-radius:9px}
 .menu{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 button{padding:15px;border:0;border-radius:10px;font-size:15px}
@@ -23,11 +24,27 @@ a{color:#155ac0}
 .benefit-item p{margin:7px 0;white-space:pre-line}
 .benefit-item details{margin:10px 0}
 .benefit-item summary{color:#155ac0;font-weight:bold;cursor:pointer}
-.benefit-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.benefit-actions:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .benefit-actions button{background:#e5efff;color:#18457d;padding:12px}
 .benefit-actions button:disabled{opacity:.55}
 .benefit-status{font-size:14px;color:#36536d;line-height:1.6}
 .benefit-tag{font-size:13px;color:#36536d}
+#result{line-height:1.55;overflow-wrap:anywhere}
+#result h3{margin:0;font-size:20px}
+#result input{font-size:16px}
+.benefit-status[data-warning="true"]{background:#fff5db;border-left:3px solid #bd790a;padding:10px 12px;color:#694200}
+.benefit-item a{display:inline-block;padding:10px 0;font-weight:bold}
+.benefit-portal{display:block;border:1px solid #b5d0f7;border-radius:10px;margin:0 0 16px;padding:11px 8px;font-weight:bold;text-align:center;text-decoration:none;color:#144c99;background:#eff6ff}
+.benefit-status{margin:12px 0 8px;white-space:pre-line}
+#result p{word-break:keep-all}
+#result h3+p{margin-top:4px;font-size:15px;color:#36536d}
+.benefit-item summary{padding:9px 0}
+.benefit-actions button{min-height:44px}
+@media(max-width:400px){
+ main{padding:12px}
+ .card{padding:16px}
+ .menu button{padding:14px 5px}
+}
 </style>
 </head>
 <body>
@@ -72,7 +89,7 @@ a{color:#155ac0}
 </main>
 <script type="module">
 import {filterBenefits} from "./benefit-filter.mjs";
-import {fetchBenefitPage,mergePage,rankBenefits,officialLink,PAGE_SIZE} from "./benefit-live.mjs";
+import {BenefitRequestError,fetchBenefitPage,checkPage,rankBenefits,officialLink} from "./benefit-live.mjs";
 let selected="";
 document.querySelectorAll("[data-type]").forEach(btn=>{
 btn.onclick=()=>{
@@ -95,29 +112,33 @@ result.textContent="지역과 메뉴를 먼저 선택해 주세요.";
 return;
 }
 if(selected==="benefit"){
-const heading=document.createElement("h3");heading.textContent="정부지원금 공식 정보 찾기";
-const conditions=document.createElement("p");conditions.textContent=[region,district,age||"나이 미선택"].filter(Boolean).join(" · ");
-const note=document.createElement("p");note.textContent="공식 정부 혜택 정보를 검색합니다. 지역·나이는 관련 항목을 우선 표시하는 참고 조건이며, 수급 자격을 확정하지 않습니다. 신청 전 공식 상세 정보를 확인하세요.";
+const heading=document.createElement("h3");heading.textContent="정부지원금";
+const conditions=document.createElement("p");conditions.textContent=[region,district,age===""?"나이 미선택":"만 "+Number(age)+"세"].filter(Boolean).join(" · ");
+const note=document.createElement("p");note.textContent="지역과 나이에 관련된 사업을 먼저 보여드려요. 실제 지원 자격은 공식 안내에서 확인하세요.";
 result.append(heading,conditions,note);
 const list=document.createElement("section");
-const title=document.createElement("h4");title.textContent="공식 지원사업 조회";list.append(title);
 const status=document.createElement("p");status.setAttribute("role","status");status.className="benefit-status";status.textContent="지원사업을 불러옵니다…";list.append(status);
 
+const portal=document.createElement("a");
+portal.href="https://plus.gov.kr/portal/benefitV2/";
+portal.textContent="정부24 혜택알리미 열기";
+portal.className="benefit-portal";portal.target="_blank";portal.rel="noopener noreferrer";
+list.append(portal);
 result.append(list);
 const requestId=Symbol();result.requestId=requestId;
 const demo=new URLSearchParams(location.search).get("demo")==="1";
 if(demo){
 const sample=[{name:"[시험용] 전국 공통",region:"전국",minAge:0,maxAge:18},{name:"[시험용] 성북구 사업",region:"서울",district:"성북구",minAge:0,maxAge:5},{name:"[시험용] 대구 사업",region:"대구",minAge:0,maxAge:5},{name:"[시험용] 나이 제한",region:"전국",minAge:0,maxAge:2},{name:"[시험용] 조건 미확인"}];
 const rows=filterBenefits(sample,{region,district,age:age===""?null:Number(age)});
-status.textContent="모의 데이터 — 실제 지원사업 아님";
+status.textContent="시험용 예시입니다. 실제 신청은 할 수 없어요.";
 for(const group of ["관련 사업","추가 확인"]){
 const h=document.createElement("h4");h.textContent=group;list.append(h);
-for(const item of rows.filter(x=>x.matchStatus===group)){const p=document.createElement("p");p.textContent=item.name+" · "+item.eligibility;const b=document.createElement("button");b.disabled=true;b.textContent="시험용 — 신청 불가";list.append(p,b);}
+for(const item of rows.filter(x=>x.matchStatus===group)){const p=document.createElement("p");p.textContent=item.name+" · "+item.eligibility;list.append(p);}
 }
 if(!rows.length)status.textContent="모의 검색 결과 없음";
  }else{
-const queryLabel=document.createElement("label");queryLabel.htmlFor="benefit-keyword";queryLabel.textContent="지원사업 검색어 (선택)";
-const keyword=document.createElement("input");keyword.id="benefit-keyword";keyword.placeholder="예: 아동수당, 양육, 장애, 돌봄";
+const queryLabel=document.createElement("label");queryLabel.htmlFor="benefit-keyword";queryLabel.textContent="불러온 사업에서 검색";
+const keyword=document.createElement("input");keyword.id="benefit-keyword";keyword.placeholder="예: 아동수당, 양육, 돌봄";
 const actions=document.createElement("div");actions.className="benefit-actions";
 const next=document.createElement("button");next.textContent="다음 사업 불러오기";
 const all=document.createElement("button");all.textContent="전체 사업 이어서 검색";
@@ -137,9 +158,9 @@ function card(entry){
  const item=entry.row,box=document.createElement("article");box.className="benefit-item";
  const h=document.createElement("h4");h.textContent=item["서비스명"]??item.name;box.append(h);
  const tag=document.createElement("p");tag.className="benefit-tag";tag.textContent=[item["소관기관명"],item["지원유형"],...entry.tags].filter(Boolean).join(" · ")||"공식 조건 추가 확인";box.append(tag);
- addField(box,"지원 내용",item["서비스목적요약"]);
+ if(item["서비스목적요약"]!==item["지원내용"])addField(box,"사업 소개",item["서비스목적요약"]);
  addField(box,"신청 기간",item["신청기한"]||"공식 정보 확인 필요");
- const details=document.createElement("details"),summary=document.createElement("summary");summary.textContent="지원금·자격·신청 방법 자세히";details.append(summary);
+ const details=document.createElement("details"),summary=document.createElement("summary");summary.textContent="대상·금액·절차 보기";details.append(summary);
  addField(details,"지원 대상",item["지원대상"]||"공식 정보 확인 필요");
  addField(details,"선정 기준 (소득·연령 등)",item["선정기준"]||"공식 정보 확인 필요");
  addField(details,"지원 내용 및 금액",item["지원내용"]||"공식 정보 확인 필요");
@@ -147,19 +168,33 @@ function card(entry){
  addField(details,"문의처",item["전화문의"]);
  const date=String(item["수정일시"]??"");addField(details,"공식 정보 수정일",/^\d{8}/.test(date)?date.slice(0,4)+"-"+date.slice(4,6)+"-"+date.slice(6,8):date);
  box.append(details);
- const a=document.createElement("a");const url=officialLink(item["상세조회URL"]);a.href=url||"https://www.gov.kr/portal/rcvfvrSvc/main";a.textContent=url?"공식 상세·신청 안내 열기":"정부24에서 확인";a.target="_blank";a.rel="noopener noreferrer";box.append(a);
+ const a=document.createElement("a");const url=officialLink(item["상세조회URL"]);if(url){a.href=url;a.textContent="공식 안내 열기";a.target="_blank";a.rel="noopener noreferrer";box.append(a);}
+ else addField(box,"상세 링크","정부24 혜택알리미에서 사업명을 검색하세요.");
  return box;
 }
 function draw(){
  if(!active())return;
  const ranked=rankBenefits(rows,{region,district,age:age===""?null:Number(age),keyword:keyword.value});
- const totalText=total===null?"전체 건수 확인 중":"전체 "+total.toLocaleString("ko-KR")+"건 중";
- status.textContent=totalText+" "+rows.length.toLocaleString("ko-KR")+"건 확인"+(busy?" · 조회 중":rows.length===total?" · 전체 목록 조회 완료":" · 일부 목록만 조회됨")+(lastError?" — "+lastError:"");
- hits.textContent="현재 확인한 목록에서 "+ranked.length+"건 · 신청 자격은 공식 조건 확인 필요";
+ const totalText=total===null?"":"전체 "+total.toLocaleString("ko-KR")+"건 중 ";
+ const complete=!blocked && total!==null && rows.length===total;
+ status.setAttribute("data-warning",String(Boolean(lastError)));
+ status.textContent=(total===null&&!rows.length?(busy?"목록을 불러오고 있어요.":""):totalText+rows.length.toLocaleString("ko-KR")+"건 확인")+
+   (busy?(rows.length?" · 조회 중":""):complete?" · 전체 목록 조회 완료":rows.length?" · 일부 목록만 조회됨":"")+
+   (lastError?(rows.length?"\n":"")+lastError:"");
+ hits.textContent=keyword.value.trim()?"현재 확인한 목록에서 "+ranked.length+"건":"";
  cards.replaceChildren(...ranked.slice(0,shown).map(card));
- if(!ranked.length&&!busy){const p=document.createElement("p");p.textContent="현재 조회한 목록에 검색어 결과가 없습니다. 전체 조회 전에는 지원사업이 없다고 판단할 수 없습니다.";cards.append(p);}
+ if(!ranked.length&&!busy&&(rows.length||complete)){
+   const p=document.createElement("p");
+   p.textContent=complete?"일치하는 사업이 없습니다.":"불러온 목록에 일치하는 사업이 없어요. 전체 목록은 아직 확인되지 않았어요.";
+   cards.append(p);
+ }
  const done=blocked||(total!==null&&rows.length>=total);
- next.disabled=busy||done;all.disabled=busy||done;stop.disabled=!busy;
+ const retry=!!lastError&&!blocked&&!rows.length;
+ queryLabel.hidden=keyword.hidden=retry;
+ next.textContent=retry?"다시 불러오기":"다음 사업 불러오기";
+ all.hidden=retry;
+ actions.hidden=done;
+ next.disabled=busy||done;all.disabled=busy||done;stop.disabled=!busy;stop.hidden=!busy;
  showMore.hidden=ranked.length<=shown;
 }
 async function loadPages(scanAll=false){
@@ -170,19 +205,20 @@ async function loadPages(scanAll=false){
  do{
    const data=await fetchBenefitPage(page);
    if(!active())return;
-   if(data.total!==null)total=data.total;
-   if(data.page!==null&&data.page!==page){blocked=true;lastError="서버 페이지 번호 불일치 — 서버 수정 필요";break;}
-   const merged=mergePage(rows,data.rows);
-   if(merged.added===0&&((total!==null&&rows.length<total)||data.rows.length>0)){blocked=true;lastError="서버가 동일 페이지를 반환했습니다. 전체 검색은 서버 업데이트 후 가능합니다.";break;}
-   rows=merged.rows;page++;rounds++;
-   if(!data.rows.length&&total===null)total=rows.length;
+   const checked=checkPage(rows,page,data,total);
+   if(checked.rows){rows=checked.rows;total=checked.total;}
+   if(checked.error){blocked=true;lastError=checked.error;break;}
+   page++;rounds++;
    draw();
    if(!scanAll||stopped||blocked||(total!==null&&rows.length>=total)||!data.rows.length)break;
    // A finite cap avoids runaway requests; the button can resume if needed.
    if(rounds>=150){lastError="한 번의 조회 한도에 도달했습니다. 이어서 검색할 수 있습니다.";break;}
    await new Promise(resolve=>setTimeout(resolve,250));
  }while(active()&&!stopped);
- }catch{lastError="서버 연결 실패 — 다시 시도하거나 아래 공식 사이트에서 확인하세요.";}
+ }catch(error){
+   lastError=error instanceof BenefitRequestError?error.message:"목록을 표시하지 못했어요.";
+   lastError+=" 잠시 후 다시 시도하거나 정부24에서 확인하세요.";
+ }
  finally{busy=false;draw();}
 }
 next.onclick=()=>loadPages(false);all.onclick=()=>loadPages(true);stop.onclick=()=>{stopped=true;stop.disabled=true;};
@@ -191,12 +227,12 @@ loadPages(false);
 }
 
 for(const [name,url,description] of [
-["정부24 보조금24","https://www.gov.kr/portal/rcvfvrSvc/main","지역 및 가족 조건에 맞는 지원사업 확인"],
 ["복지로","https://www.bokjiro.go.kr/","복지서비스 찾기 및 온라인 신청"],
-["네이버 지도 검색 결과 열기","https://map.naver.com/p/search/"+encodeURIComponent([region,district,age,"아동 복지 지원금"].filter(Boolean).join(" ")),"기존 지도 검색 (지원 자격 확인용 아님)"]
+["네이버 지도 검색 결과 열기","https://map.naver.com/p/search/"+encodeURIComponent([region,district,age!==""?age+"세":"","아동 복지 지원금"].filter(Boolean).join(" ")),"기존 지도 검색 (지원 자격 확인용 아님)"]
 ]){
 const p=document.createElement("p"),a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=name;p.append(a,document.createTextNode(" — "+description));result.append(p);
 }
+result.scrollIntoView?.({block:"start"});
 return;
 }
 const terms={
@@ -222,4 +258,4 @@ result.append(p,link);
 };
 </script>
 </body>
-</html> 
+</html>
