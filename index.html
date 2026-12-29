@@ -61,7 +61,7 @@ a{color:#155ac0}
 <h2>우리 가족 맞춤 검색</h2>
 <label for="region">지역 선택</label>
 <select id="region">
-<option value="">지역을 선택하세요</option>
+<option value="">지역을 선택하세요</option><option>전국</option>
 <option>서울</option><option>경기</option>
 <option>인천</option><option>부산</option>
 <option>대구</option><option>울산</option>
@@ -283,7 +283,7 @@ export function rankBenefits(rows,{region="",district="",age=null,keyword="",fam
     if(row["사용자구분"]==="법인/시설/단체")score-=4;
     const matched=!keyword.trim()||keyword.trim().split(/\s+/).every(s=>all.toLowerCase().includes(s.toLowerCase()));
     const familyMatch=familyCategory===null|| (familyCategory==="all"?groups.length>0:groups.includes(familyCategory));
-    return {row,index,score,tags,groups,matched:matched&&familyMatch&&(!region||scope.kind!=="local"||scope.regions.includes(region))};
+    return {row,index,score,tags,groups,matched:matched&&familyMatch&&(region==="전국"?scope.kind==="national":!region||scope.kind!=="local"||scope.regions.includes(region))};
   }).filter(x=>x.matched).sort((a,b)=>(b.tags.includes('전국 공통')?1:0)-(a.tags.includes('전국 공통')?1:0)||b.score-a.score||a.index-b.index);
 }
 export function officialLink(value){
@@ -338,11 +338,11 @@ for(const [value,label] of FAMILY_CATEGORIES){
  button.setAttribute("aria-pressed",String(value===category));
  familyButtons.set(value,button);familyTabs.append(button);
 }
-list.prepend(familyHeading,familyTabs);
+const q=document.createElement("input");q.type="search";q.placeholder="지원사업 검색 (예: 육아휴직)";q.setAttribute("aria-label","지원사업 검색");list.prepend(familyHeading,familyTabs,q);
 const actions=document.createElement("div");actions.className="benefit-actions";
 const resume=document.createElement("button");resume.type="button";resume.textContent="이어 조회하기";resume.hidden=true;
 const stop=document.createElement("button");stop.type="button";stop.textContent="조회 중지";stop.hidden=true;
-actions.append(resume,stop);
+const save=document.createElement("button");save.textContent="검수용 전체 목록 저장";actions.append(resume,stop,save);save.onclick=()=>{if(!isComplete())return;const fields=["서비스ID","서비스명","소관기관명","지원대상","선정기준","지원내용"];const quote=v=>'"'+String(v??"").replace(/^[=+@\-\t\r]/,"'actions.append(resume,stop);").replace(/"/g,'""')+'"';const csv=[[...fields,"가족 분류"].map(quote).join(","),...rows.map(row=>[...fields.map(k=>row[k]),classifyFamilyBenefit(row).join("|")].map(quote).join(","))].join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="family-benefit-audit.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);};
 const hits=document.createElement("p");hits.className="family-count";hits.setAttribute("aria-live","polite");
 const emptyMessage=document.createElement("p");emptyMessage.hidden=true;
 const cards=document.createElement("div");
@@ -394,7 +394,7 @@ function card(entry){
 }
 function draw(){
  if(!active())return;
- const visible=category===null?[]:ranked.filter(entry=>entry.groups.includes(category));
+ const visible=category===null?[]:ranked.filter(entry=>entry.groups.includes(category)&&String(entry.row["서비스명"]??entry.row.name??"").replace(/\s/g,"").includes(q.value.replace(/\s/g,"")));
  const complete=isComplete();
  const count=rows.length.toLocaleString("ko-KR"), totalCount=total===null?"":total.toLocaleString("ko-KR");
  const label=FAMILY_CATEGORIES.find(([key])=>key===category)?.[1]??"";
@@ -418,7 +418,7 @@ function draw(){
  resume.hidden=busy||complete;
  resume.textContent=blocked?"처음부터 다시 조회":lastError?"다시 조회하기":"이어 조회하기";
  stop.hidden=!busy;stop.disabled=stopped;
- actions.hidden=complete;
+ save.disabled=!complete;actions.hidden=false;
 }
 async function loadPages(){
  if(busy||blocked||isComplete())return;
@@ -456,6 +456,7 @@ for(const [value,button] of familyButtons){
    draw();
  };
 }
+q.addEventListener("input",draw);
 resume.onclick=()=>{
  if(blocked){rows=[];page=1;total=null;blocked=false;lastError="";ranked=[];cardCache.clear();cards.replaceChildren();remember();}
  loadPages();
