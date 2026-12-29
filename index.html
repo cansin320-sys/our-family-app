@@ -292,6 +292,12 @@ export function officialLink(value){
 
 // The official catalogue is shared by categories and searches for the lifetime of this page.
 let benefitCatalog={rows:[],page:1,total:null,blocked:false,lastError:""};
+let savedAt=0;
+function cacheDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open("family-benefits",1);req.onupgradeneeded=()=>req.result.createObjectStore("catalog");req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+async function readCache(){const db=await cacheDB();try{return await new Promise((resolve,reject)=>{const req=db.transaction("catalog").objectStore("catalog").get("complete");req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}finally{db.close();}}
+async function writeCache(value){const db=await cacheDB();try{await new Promise((resolve,reject)=>{const tx=db.transaction("catalog","readwrite");tx.objectStore("catalog").put(value,"complete");tx.oncomplete=resolve;tx.onabort=tx.onerror=()=>reject(tx.error);});}finally{db.close();}}
+function validCache(c){return c&&Number.isFinite(c.savedAt)&&c.savedAt>0&&c.savedAt<=Date.now()&&Number.isSafeInteger(c.total)&&c.total>0&&Array.isArray(c.rows)&&c.rows.length===c.total&&c.rows.every(row=>row&&typeof(row["서비스명"]??row.name)==="string")&&new Set(c.rows.map(rowKey)).size===c.total;}
+const cacheReady=readCache().then(c=>{if(validCache(c)){savedAt=c.savedAt;benefitCatalog={rows:c.rows,page:Math.ceil(c.total/PAGE_SIZE)+1,total:c.total,blocked:false,lastError:""};}}).catch(()=>{});
 let selected="";
 document.querySelectorAll("[data-type]").forEach(btn=>{
 btn.onclick=()=>{
@@ -347,7 +353,11 @@ const hits=document.createElement("p");hits.className="family-count";hits.setAtt
 const emptyMessage=document.createElement("p");emptyMessage.hidden=true;
 const cards=document.createElement("div");
 list.append(actions,hits,emptyMessage,cards);
+await cacheReady;
+if(!list.isConnected)return;
 let {rows,page,total,blocked,lastError}=benefitCatalog;
+const refresh=document.createElement("button");refresh.type="button";refresh.textContent="최신 자료 받기";actions.append(refresh);
+refresh.onclick=async()=>{if(busy)return;refresh.disabled=true;const old={rows,page,total,blocked,lastError};rows=[];page=1;total=null;blocked=false;ranked=[];cardCache.clear();await loadPages();if(!isComplete()&&old.total===old.rows.length&&old.total>0){({rows,page,total,blocked}=old);lastError="갱신 실패 · 이전 자료 표시";ranked=rankBenefits(rows,rankingOptions);cardCache.clear();remember();draw();}refresh.disabled=false;};
 let busy=false,stopped=false,retrying=false;
 const active=()=>result.requestId===requestId&&list.isConnected;
 const rankingOptions={region,district,age:age===""?null:Number(age),familyCategory:"all"};
@@ -401,7 +411,7 @@ function draw(){
  status.setAttribute("data-warning",String(Boolean(lastError)));
  status.textContent=(total===null&&!rows.length?"정부24 목록을 불러옵니다.":"전체 원본 "+(totalCount?totalCount+"건 중 ":"")+count+"건 확인")+
    (busy?(retrying?" · 연결 지연으로 재시도 중":" · 전체 조회 중"):complete?" · 전체 조회 완료":stopped?" · 조회 중지됨":rows.length?" · 일부만 조회됨":"")+
-   (lastError?"\n"+lastError:"");
+   (lastError?"\n"+lastError:"")+(savedAt?"\n저장 자료 기준: "+new Date(savedAt).toLocaleString("ko-KR"):"");
  hits.textContent=category===null?"":label+" "+visible.length.toLocaleString("ko-KR")+"건"+(complete?"":" (현재까지 확인)");
  emptyMessage.hidden=visible.length!==0;
  emptyMessage.textContent=category===null?"가족 구성원을 선택해 주세요.":busy?"해당 지원사업을 계속 찾고 있어요.":complete?"선택한 분류에 맞는 지원사업이 확인되지 않았어요.":"아직 조회된 자료에는 해당 지원사업이 없어요. 전체 목록을 확인하지 못했습니다.";
@@ -447,7 +457,7 @@ async function loadPages(){
    lastError=error instanceof BenefitRequestError?error.message:"목록을 표시하지 못했어요.";
    lastError+=" 잠시 후 다시 조회하거나 정부24에서 확인하세요.";remember();
  }
- finally{busy=false;retrying=false;draw();}
+ finally{if(active()&&isComplete()){const stamp=Date.now();try{await writeCache({rows,total,savedAt:stamp});savedAt=stamp;}catch{lastError="기기 저장 실패 · 다음 접속 시 다시 조회할 수 있어요.";}}busy=false;retrying=false;draw();}
 }
 for(const [value,button] of familyButtons){
  button.onclick=()=>{
