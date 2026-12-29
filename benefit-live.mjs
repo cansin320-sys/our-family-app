@@ -23,12 +23,28 @@ export function parsePage(payload) {
 export class BenefitRequestError extends Error {
   constructor(code,message){ super(message); this.code=code; }
 }
-export async function fetchBenefitPage(page=1, fetcher=fetch) {
+export async function fetchBenefitPage(page=1, fetcher=fetch, {shouldContinue=()=>true,onRetry=()=>{}}={}) {
   const url=new URL(WORKER_URL);
   url.searchParams.set("page",String(page)); url.searchParams.set("perPage",String(PAGE_SIZE));
+  // Only retry a transient read failure. Never skip a page or retry bad data.
+  try { return await readPage(url,fetcher); }
+  catch(error) {
+    if(error.code!=="unavailable" || !shouldContinue()) throw error;
+    onRetry();
+    await new Promise(resolve=>setTimeout(resolve,600));
+    if(!shouldContinue())throw error;
+    return readPage(url,fetcher);
+  }
+}
+async function readPage(url,fetcher) {
   const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),15000);
   try {
     const response=await fetcher(url.toString(),{signal:controller.signal,credentials:"omit"});
+    if(response.status===502){
+      const failure=await response.json().catch(()=>null);
+      if(failure?.status==="UPSTREAM_UNAVAILABLE")
+        throw new BenefitRequestError("unavailable","정부24 목록을 일시적으로 불러오지 못했어요.");
+    }
     if (!response.ok) throw new BenefitRequestError("http","서버가 오류를 반환했어요 (HTTP "+response.status+").");
     const body=await response.text();
     try { return parsePage(JSON.parse(body)); }

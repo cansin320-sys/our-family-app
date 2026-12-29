@@ -28,7 +28,8 @@ a{color:#155ac0}
 .benefit-actions button{background:#e5efff;color:#18457d;padding:12px}
 .benefit-actions button:disabled{opacity:.55}
 .benefit-status{font-size:14px;color:#36536d;line-height:1.6}
-.benefit-tag{font-size:13px;color:#36536d}
+.benefit-tag{font-size:14px;color:#36536d}
+.benefit-more{width:100%;color:#18457d;background:#e5efff;font-weight:bold}
 #result{line-height:1.55;overflow-wrap:anywhere}
 #result h3{margin:0;font-size:20px}
 #result input{font-size:16px}
@@ -145,9 +146,9 @@ const all=document.createElement("button");all.textContent="전체 사업 이어
 const stop=document.createElement("button");stop.textContent="검색 중지";stop.disabled=true;
 actions.append(next,all,stop);
 const hits=document.createElement("div"), cards=document.createElement("div");
-const showMore=document.createElement("button");showMore.textContent="결과 더 보기";
+const showMore=document.createElement("button");showMore.className="benefit-more";showMore.textContent="결과 더 보기";
 list.append(queryLabel,keyword,actions,hits,cards,showMore);
-let rows=[],page=1,total=null,shown=20,busy=false,stopped=false,blocked=false,lastError="";
+let rows=[],page=1,total=null,shown=20,busy=false,stopped=false,blocked=false,lastError="",retrying=false;
 const active=()=>result.requestId===requestId&&list.isConnected;
 function addField(parent,label,value){
  if(value===null||value===undefined||value==="")return;
@@ -179,9 +180,9 @@ function draw(){
  const complete=!blocked && total!==null && rows.length===total;
  status.setAttribute("data-warning",String(Boolean(lastError)));
  status.textContent=(total===null&&!rows.length?(busy?"목록을 불러오고 있어요.":""):totalText+rows.length.toLocaleString("ko-KR")+"건 확인")+
-   (busy?(rows.length?" · 조회 중":""):complete?" · 전체 목록 조회 완료":rows.length?" · 일부 목록만 조회됨":"")+
+   (busy?(retrying?" · 연결이 지연돼 한 번 더 시도하고 있어요.":rows.length?" · 조회 중":""):complete?" · 전체 목록 조회 완료":rows.length?" · 일부 목록만 조회됨":"")+
    (lastError?(rows.length?"\n":"")+lastError:"");
- hits.textContent=keyword.value.trim()?"현재 확인한 목록에서 "+ranked.length+"건":"";
+ hits.textContent=keyword.value.trim()?"현재 확인한 목록에서 "+ranked.length+"건":ranked.length?"불러온 "+ranked.length+"건 중 "+Math.min(shown,ranked.length)+"건 표시":"";
  cards.replaceChildren(...ranked.slice(0,shown).map(card));
  if(!ranked.length&&!busy&&(rows.length||complete)){
    const p=document.createElement("p");
@@ -189,10 +190,10 @@ function draw(){
    cards.append(p);
  }
  const done=blocked||(total!==null&&rows.length>=total);
- const retry=!!lastError&&!blocked&&!rows.length;
- queryLabel.hidden=keyword.hidden=retry;
+ const retry=!!lastError&&!blocked;
+ queryLabel.hidden=keyword.hidden=retry&&!rows.length;
  next.textContent=retry?"다시 불러오기":"다음 사업 불러오기";
- all.hidden=retry;
+ all.hidden=retry&&!rows.length;
  actions.hidden=done;
  next.disabled=busy||done;all.disabled=busy||done;stop.disabled=!busy;stop.hidden=!busy;
  showMore.hidden=ranked.length<=shown;
@@ -203,8 +204,12 @@ async function loadPages(scanAll=false){
  let rounds=0;
  try{
  do{
-   const data=await fetchBenefitPage(page);
-   if(!active())return;
+   const data=await fetchBenefitPage(page,fetch,{
+     shouldContinue:()=>active()&&!stopped,
+     onRetry:()=>{retrying=true;draw();}
+   });
+   retrying=false;
+   if(!active()||stopped)return;
    const checked=checkPage(rows,page,data,total);
    if(checked.rows){rows=checked.rows;total=checked.total;}
    if(checked.error){blocked=true;lastError=checked.error;break;}
@@ -216,10 +221,11 @@ async function loadPages(scanAll=false){
    await new Promise(resolve=>setTimeout(resolve,250));
  }while(active()&&!stopped);
  }catch(error){
+   if(!active()||stopped)return;
    lastError=error instanceof BenefitRequestError?error.message:"목록을 표시하지 못했어요.";
    lastError+=" 잠시 후 다시 시도하거나 정부24에서 확인하세요.";
  }
- finally{busy=false;draw();}
+ finally{busy=false;retrying=false;draw();}
 }
 next.onclick=()=>loadPages(false);all.onclick=()=>loadPages(true);stop.onclick=()=>{stopped=true;stop.disabled=true;};
 keyword.oninput=()=>{shown=20;draw();};showMore.onclick=()=>{shown+=20;draw();};

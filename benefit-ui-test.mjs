@@ -21,6 +21,7 @@ let mode="duplicate",calls=0;
 globalThis.fetch=async url=>{
  const u=new URL(url);calls++;assert.equal(u.searchParams.get("perPage"),"100");
  const n=Number(u.searchParams.get("page"));
+ if(mode==="page2Down"&&n===2)return new Response("{}",{status:503});
  if(mode==="failure")return new Response("{}",{status:503});
  const first=Array.from({length:100},(_,i)=>({...fixture,"서비스ID":String(i+1),"서비스명":i?"사업 "+(i+1):fixture["서비스명"]}));
  if(mode==="legacy")return Response.json({status:"OK",totalCount:10855,received:5,data:first.slice(0,5)});
@@ -56,5 +57,13 @@ try{
  menu[1].onclick();await byId.search.onclick();assert(decodeURIComponent(find("a","네이버 지도 검색 결과 열기").href).includes("서울 성북구 공영주차장"));
  byId.age.value="-1";await byId.search.onclick();contains("만 나이는 0 이상의 정수로 입력해 주세요.");
  assert.equal(calls,7);
+ mode="page2Down";await open();contains("불러온 100건 중 20건 표시");
+ await find("button","결과 더 보기").onclick();contains("불러온 100건 중 40건 표시");
+ assert.equal(walk(results).filter(x=>x.tag==="article").length,40);
+ await find("button","다음 사업 불러오기").onclick();contains("HTTP 503");
+ assert.equal(walk(results).filter(x=>x.tag==="article").length,40);
+ assert.equal(walk(results).find(x=>x.id==="benefit-keyword").hidden,false);
+ mode="multiple";await find("button","다시 불러오기").onclick();contains("전체 목록 조회 완료");
+ contains("불러온 101건 중 40건 표시");
  console.log("PASS: DOM event harness — official details, keyword, duplicate page, complete pagination, failure fallback, map routing, invalid age");
 }finally{await unlink(path)}

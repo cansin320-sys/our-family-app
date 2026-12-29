@@ -105,3 +105,29 @@ const preflight=await handleRequest(new Request("https://test/",{method:"OPTIONS
 assert.equal(preflight.status,204);
 assert.equal(preflight.headers.get("Access-Control-Allow-Origin"),"*");
 console.log("PASS: two distinct 20-row pages, separate cache hits, CORS on reads and preflight (simulated)");
+
+// Transient failures from the deployed Worker should retry only this page, once.
+const temporaryError=()=>Response.json({status:"UPSTREAM_UNAVAILABLE"},{status:502});
+const attempts=[];
+const recovered=await fetchBenefitPage(2,async (url,opts)=>{
+  attempts.push({url,signal:opts.signal});
+  return attempts.length===1?temporaryError():Response.json({...list,page:2,perPage:100});
+});
+assert.equal(recovered.page,2);
+assert.equal(attempts.length,2);
+assert.equal(attempts[0].url,attempts[1].url);
+assert.notEqual(attempts[0].signal,attempts[1].signal);
+assert.equal(checkPage(prior,2,recovered,103).rows.length,103);
+let tries=0;
+await assert.rejects(fetchBenefitPage(1,async()=>{tries++;return temporaryError()}),{code:"unavailable"});
+assert.equal(tries,2);
+tries=0;
+await assert.rejects(fetchBenefitPage(1,async()=>{tries++;return Response.json({status:"UPSTREAM_INCOMPLETE_PAGE"},{status:502})}),{code:"http"});
+assert.equal(tries,1);
+tries=0;
+let cancelled=false;
+await assert.rejects(fetchBenefitPage(1,async()=>{tries++;return temporaryError()},{
+ shouldContinue:()=>!cancelled,onRetry:()=>{cancelled=true;}
+}),{code:"unavailable"});
+assert.equal(tries,1);
+console.log("PASS: retry same page once on transient 502 only, fresh timeout, stop cancels retry");
