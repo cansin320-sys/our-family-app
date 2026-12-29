@@ -196,7 +196,41 @@ function matchesAgeHint(text,age){
   }
   return found;
 }
-export function rankBenefits(rows,{region="",district="",age=null,keyword=""}={}){
+export const FAMILY_CATEGORIES=[["senior","어르신"],["parent","엄마·아빠"],["young","영유아·아동"],["student","학생"],["household","가족 공통"]];
+export function classifyFamilyBenefit(row){
+ const title=String(row["서비스명"]??row.name??"");
+ const target=String(row["지원대상"]??"");
+ const summary=String(row["서비스목적요약"]??"");
+ const content=String(row["지원내용"]??"");
+ const user=String(row["사용자구분"]??"");
+ const clean=s=>s.replace(/\s+/g,"");
+ const name=clean(title), audience=clean(target), purpose=clean(summary+" "+content);
+ // Institutional grants are not household benefits, even if children or seniors ultimately use the facilities.
+ if(/법인|시설|단체|기업|사업자/.test(user)&&! /개인|가구|가족/.test(user))return [];
+ if(/운영비|운영지원|기관운영|시설설치|시설확충|시설개선|시설현대화|기관지정|기관인증|기관평가|시설장비|종사자처우|종사자인건비|사업장지원|기업지원|사업자지원|법인지원|단체지원|위탁운영|연구개발|기술개발|생산장비|어선건조|어선장비|양식시설|영농자재|농기계|스마트팜|수출지원|창업기업|소상공인|정책자금|농업경영|어업경영/.test(name))return [];
+ const groups=[
+ ["senior",/노인|어르신|고령자|고령층|경로|기초연금|장기요양|치매|노후|65세이상|만65세|정년퇴직/],
+ ["parent",/임산부|임신|난임|출산|산모|산후|부모|양육|육아|가임|배우자|한부모|청년|중장년|구직자|실업|취업준비|취업성공|직업훈련|근로장려|근로자|고용보험|출산휴가|육아휴직|여성가장|경력단절/],
+ ["young",/영유아|신생아|영아|유아|아동|어린이|보육|어린이집|유치원|아이돌봄|아동수당|부모급여|첫만남이용권|발달재활|언어발달|미취학|육아|양육|출산/],
+ ["student",/학생|청소년|초등|중학생|고등학생|중고등|초중고|대학생|대학원생|학자금|장학금|교육급여|교육비|학교밖|방과후|교복|입학준비|입학축하|학교급식|학습지원/],
+ ["household",/가족|가구|세대|다자녀|한부모|다문화|저소득|취약계층|기초생활|차상위|생계급여|주거급여|의료급여|긴급복지|긴급생계|생계비|생활비|생활지원금|생활안정|주거|전세|월세|임대주택|주택구입|에너지바우처|난방비|전기요금|가스요금|수도요금|공공요금|통신비|공과금|장애인|장애수당|장애연금|의료비|치료비|진료비|검진|예방접종|건강보험|재난지원금|재해구호|돌봄|간병|문화누리|건강생활|식품지원|급식지원/]
+ ];
+ const titleGroups=groups.filter(([,pattern])=>pattern.test(name)).map(([key])=>key);
+ // Industry programmes are excluded unless the title explicitly concerns household welfare.
+ const industry=/해양산업|수산업|수산물|어업인|어업|어선|양식업|양식장|선박|농업인|농업|농축산|축산|영농|농어업|임업|산림산업|기업|산업|제조업|사업자|창업|경영|수출|어촌개발|농촌개발|도시개발|인프라|연구사업/;
+ const personalWelfare=/자녀|학생|장학|학자금|출산|임신|육아|보육|의료비|치료비|건강검진|연금|주거|생계비|생활비|돌봄|간병|교육비|급식|복지급여|재해구호/;
+ if(industry.test(name)&&!personalWelfare.test(name))return [];
+ const audienceGroups=groups.filter(([,pattern])=>pattern.test(audience)).map(([key])=>key);
+ // Generic recipients alone do not make an industry or unrelated programme a family service.
+ const householdService=/수당|급여|지원금|보조금|장려금|지원비|장학|바우처|감면|할인|대여|융자|급식|상담|돌봄|간병|치료|진료|검진|교육|훈련|주택|주거|생활안정|복지|취업|보건|건강|재활|이용권|요금|보험료|무료|지원서비스|지원사업|지원/;
+ const purposeGroups=groups.filter(([,pattern])=>pattern.test(purpose)).map(([key])=>key);
+ const institutionalAudience=/^(?:지원대상[:：]?)?(?:법인|시설|단체|기업|기관|사업자|사업장|지자체|학교|어린이집|유치원)(?:등|및|또는|에|을|를|인|으로|$)/;
+ if(institutionalAudience.test(audience)&&!/개인|가구|가족|이용자|학생|주민|부모|자녀/.test(audience))return [];
+ if(titleGroups.length)return [...new Set([...titleGroups,...audienceGroups.filter(key=>key!=="household")])];
+ if(householdService.test(name)&&audienceGroups.length&&purposeGroups.length)return [...new Set([...audienceGroups,...purposeGroups])];
+ return [];
+}
+export function rankBenefits(rows,{region="",district="",age=null,keyword="",familyCategory=null}={}){
   const tokens=district.trim().split(/\s+/).filter(t=>t&&regionNames.get(t)!==region);
   return rows.map((row,index)=>{
     const name=String(row["서비스명"]??row.name??"");
@@ -204,7 +238,8 @@ export function rankBenefits(rows,{region="",district="",age=null,keyword=""}={}
     const target=String(row["지원대상"]??"");
     const criterion=String(row["선정기준"]??"");
     const all=[name,agency,target,criterion,row["지원내용"],row["서비스목적요약"]].filter(Boolean).join(" ");
-    const tags=[];let score=0;
+    const groups=familyCategory===null?[]:classifyFamilyBenefit(row);
+    const tags=groups.map(key=>FAMILY_CATEGORIES.find(([id])=>id===key)?.[1]).filter(Boolean);let score=0;
     const [province,...parts]=agency.trim().split(/\s+/);
     const local=regionNames.get(province);
     if(local && local!==region && region) {score-=10;tags.push("타 지역 기관");}
@@ -220,7 +255,8 @@ export function rankBenefits(rows,{region="",district="",age=null,keyword=""}={}
     }
     if(row["사용자구분"]==="법인/시설/단체")score-=4;
     const matched=!keyword.trim()||keyword.trim().split(/\s+/).every(s=>all.toLowerCase().includes(s.toLowerCase()));
-    return {row,index,score,tags,matched};
+    const familyMatch=familyCategory===null|| (familyCategory==="all"?groups.length>0:groups.includes(familyCategory));
+    return {row,index,score,tags,matched:matched&&familyMatch};
   }).filter(x=>x.matched).sort((a,b)=>b.score-a.score||a.index-b.index);
 }
 export function officialLink(value){
@@ -251,7 +287,7 @@ return;
 if(selected==="benefit"){
 const heading=document.createElement("h3");heading.textContent="정부지원금";
 const conditions=document.createElement("p");conditions.textContent=[region,district,age===""?"나이 미선택":"만 "+Number(age)+"세"].filter(Boolean).join(" · ");
-const note=document.createElement("p");note.textContent="불러온 사업 중 지역과 나이에 관련된 항목을 먼저 보여드려요. 지원 자격은 공식 안내에서 확인하세요.";
+const note=document.createElement("p");note.textContent="정부24 자료에서 가족의 생활에 직접 관련된 지원사업만 선별해요. 지역과 나이는 정렬에 활용하며, 지원 자격은 공식 안내에서 확인하세요.";
 result.append(heading,conditions,note);
 const list=document.createElement("section");
 const status=document.createElement("p");status.setAttribute("role","status");status.className="benefit-status";status.textContent="지원사업을 불러옵니다…";list.append(status);
@@ -264,16 +300,21 @@ list.append(portal);
 result.append(list);
 const requestId=Symbol();result.requestId=requestId;
 {
-const queryLabel=document.createElement("label");queryLabel.htmlFor="benefit-keyword";queryLabel.textContent="불러온 사업에서 검색";
-const keyword=document.createElement("input");keyword.id="benefit-keyword";keyword.placeholder="예: 아동수당, 양육, 돌봄";
+const familyLabel=document.createElement("label");familyLabel.htmlFor="benefit-family";familyLabel.textContent="누구를 위한 지원인가요?";
+const familySelect=document.createElement("select");familySelect.id="benefit-family";
+for(const [value,label] of [["all","가족 지원 전체"],...FAMILY_CATEGORIES]){
+ const option=document.createElement("option");option.value=value;option.textContent=label;familySelect.append(option);
+}
+const queryLabel=document.createElement("label");queryLabel.htmlFor="benefit-keyword";queryLabel.textContent="가족 지원사업 검색";
+const keyword=document.createElement("input");keyword.id="benefit-keyword";keyword.placeholder="예: 기초연금, 육아휴직, 장학금";
 const actions=document.createElement("div");actions.className="benefit-actions";
 const next=document.createElement("button");next.textContent="다음 사업 불러오기";
-const all=document.createElement("button");all.textContent="전체 사업 이어서 검색";
+const all=document.createElement("button");all.textContent="전체 목록에서 가족 지원 찾기";
 const stop=document.createElement("button");stop.textContent="검색 중지";stop.disabled=true;
 actions.append(next,all,stop);
 const hits=document.createElement("div"), cards=document.createElement("div");
 const showMore=document.createElement("button");showMore.className="benefit-more";showMore.textContent="결과 더 보기";
-list.append(queryLabel,keyword,actions,hits,cards,showMore);
+list.append(familyLabel,familySelect,queryLabel,keyword,actions,hits,cards,showMore);
 let rows=[],page=1,total=null,shown=20,busy=false,stopped=false,blocked=false,lastError="",retrying=false;
 const active=()=>result.requestId===requestId&&list.isConnected;
 function addField(parent,label,value){
@@ -301,23 +342,23 @@ function card(entry){
 }
 function draw(){
  if(!active())return;
- const ranked=rankBenefits(rows,{region,district,age:age===""?null:Number(age),keyword:keyword.value});
+ const ranked=rankBenefits(rows,{region,district,age:age===""?null:Number(age),keyword:keyword.value,familyCategory:familySelect.value});
  const totalText=total===null?"":"전체 "+total.toLocaleString("ko-KR")+"건 중 ";
  const complete=!blocked && total!==null && rows.length===total;
  status.setAttribute("data-warning",String(Boolean(lastError)));
  status.textContent=(total===null&&!rows.length?(busy?"목록을 불러오고 있어요.":""):totalText+rows.length.toLocaleString("ko-KR")+"건 확인")+
    (busy?(retrying?" · 연결이 지연돼 한 번 더 시도하고 있어요.":rows.length?" · 조회 중":""):complete?" · 전체 목록 조회 완료":rows.length?" · 일부 목록만 조회됨":"")+
    (lastError?(rows.length?"\n":"")+lastError:"");
- hits.textContent=keyword.value.trim()?"현재 확인한 목록에서 "+ranked.length+"건":ranked.length?"불러온 "+ranked.length+"건 중 "+Math.min(shown,ranked.length)+"건 표시":"";
+ hits.textContent="현재 조회한 자료에서 가족 지원 "+ranked.length.toLocaleString("ko-KR")+"건 · "+Math.min(shown,ranked.length)+"건 표시";
  cards.replaceChildren(...ranked.slice(0,shown).map(card));
  if(!ranked.length&&!busy&&(rows.length||complete)){
    const p=document.createElement("p");
-   p.textContent=complete?"일치하는 사업이 없습니다.":"불러온 목록에 일치하는 사업이 없어요. 전체 목록은 아직 확인되지 않았어요.";
+   p.textContent=complete?"선택한 분류에 맞는 가족 지원사업이 확인되지 않았어요.":"현재 불러온 자료에 맞는 가족 지원사업이 없어요. 다음 목록을 조회하거나 정부24에서 확인해 주세요.";
    cards.append(p);
  }
  const done=blocked||(total!==null&&rows.length>=total);
  const retry=!!lastError&&!blocked;
- queryLabel.hidden=keyword.hidden=retry&&!rows.length;
+ familyLabel.hidden=familySelect.hidden=queryLabel.hidden=keyword.hidden=retry&&!rows.length;
  next.textContent=retry?"다시 불러오기":"다음 사업 불러오기";
  all.hidden=retry&&!rows.length;
  actions.hidden=done;
@@ -354,13 +395,12 @@ async function loadPages(scanAll=false){
  finally{busy=false;retrying=false;draw();}
 }
 next.onclick=()=>loadPages(false);all.onclick=()=>loadPages(true);stop.onclick=()=>{stopped=true;stop.disabled=true;};
-keyword.oninput=()=>{shown=20;draw();};showMore.onclick=()=>{shown+=20;draw();};
+familySelect.onchange=keyword.oninput=()=>{shown=20;draw();};showMore.onclick=()=>{shown+=20;draw();};
 loadPages(false);
 }
 
 for(const [name,url,description] of [
-["복지로","https://www.bokjiro.go.kr/","복지서비스 찾기 및 온라인 신청"],
-["네이버 지도 검색 결과 열기","https://map.naver.com/p/search/"+encodeURIComponent([region,district,age!==""?age+"세":"","아동 복지 지원금"].filter(Boolean).join(" ")),"기존 지도 검색 (지원 자격 확인용 아님)"]
+["복지로","https://www.bokjiro.go.kr/","복지서비스 찾기 및 온라인 신청"]
 ]){
 const p=document.createElement("p"),a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=name;p.append(a,document.createTextNode(" — "+description));result.append(p);
 }
