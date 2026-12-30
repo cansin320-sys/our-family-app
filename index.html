@@ -506,18 +506,31 @@ return;
 }
 if(selected==="outing"){
 const heading=document.createElement("h3");heading.textContent="가족 나들이";
-const area=[region==="전국"?"":region,district].filter(Boolean).join(" ");
-const note=document.createElement("p");note.textContent=(area||"전국")+" · 종류별 검색 바로가기 (운영 여부는 공식 공지에서 확인)";
+const province=region==="전국"?"":region;
+const area=[province,province?district:""].filter(Boolean).join(" ");
+const note=document.createElement("p");note.textContent=(area||"전국")+" · 공식 행사 공지와 장소 지도 검색을 구분해요. 기간·요금·예약은 아직 자동 연동되지 않으므로 공식 안내에서 확인하세요.";
 result.append(heading,note);
-for(const [title,items] of [["지자체 운영 시설·행사",["공공 눈썰매장","공공 수영장","어린이 축제","가족 체험 행사"]],["일반 가족 나들이",["실내 놀이터","어린이 박물관","동물원","수족관","공원·야외 놀이터"]]]){
-const h=document.createElement("h4");h.textContent=title;result.append(h);
-for(const item of items){
+const groups=[
+["시·도 전체 행사",province,[["지역 축제","official"],["가족 행사","official"]]],
+...(province&&district?[["시군구 행사",area,[["지역 축제","official"],["어린이 행사","official"]]]]:[]),
+["여름 공공시설",area,[["공공 수영장","official"],["공공 물놀이장","official"]]],
+["겨울 공공시설",area,[["공공 눈썰매장","official"],["공공 스케이트장","official"]]],
+["실내 나들이",area,[["실내 놀이터","map"],["어린이 박물관","map"],["수족관","map"]]],
+["야외 나들이",area,[["동물원","map"],["공원","map"],["야외 놀이터","map"]]],
+["가족 체험",area,[["가족 체험 행사","official"],["어린이 체험관","map"],["가족 체험 농장","map"]]]
+];
+for(const [title,scope,items] of groups){
+const section=document.createElement("section");section.className="benefit-item";
+const h=document.createElement("h4");h.textContent=title;section.append(h);
+for(const [item,kind] of items){
 const p=document.createElement("p"),a=document.createElement("a");
-const official=title==="지자체 운영 시설·행사";
-const q=[area,item,official?"지자체 공식 공지":""].filter(Boolean).join(" ");
+const official=kind==="official";
+const q=[scope,item,official?"지자체 공식 공지":""].filter(Boolean).join(" ");
 a.href=(official?"https://search.naver.com/search.naver?query=":"https://map.naver.com/p/search/")+encodeURIComponent(q);
-a.target="_blank";a.rel="noopener noreferrer";a.textContent=item+(official?" 공지 검색":" 지도 검색");p.append(a);result.append(p);
-}}
+a.target="_blank";a.rel="noopener noreferrer";a.textContent=item+(official?" 공지 검색":" 지도 검색");p.append(a);section.append(p);
+}
+result.append(section);
+}
 result.scrollIntoView?.({block:"start"});return;
 }
 const terms={
