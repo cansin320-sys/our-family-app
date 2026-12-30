@@ -29,6 +29,7 @@ a{color:#155ac0}
 .benefit-actions button:disabled{opacity:.55}
 .benefit-status{font-size:14px;color:#36536d;line-height:1.6}
 .benefit-tag{font-size:14px;color:#36536d}
+.benefit-search{display:flex;gap:8px;align-items:stretch;margin:12px 0}.benefit-search input{flex:1;min-width:0;width:0;margin:0}.benefit-search button{flex:0 0 52px;min-height:48px;margin:0;padding:8px;background:#2563eb;color:white;font-size:22px}
 .family-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 14px}
 .family-tabs button{min-height:44px;padding:12px 6px;background:#e5efff;color:#18457d;font-weight:bold}
 .family-tabs button[aria-pressed="true"]{background:#2563eb;color:#fff}
@@ -357,7 +358,7 @@ for(const [value,label] of FAMILY_CATEGORIES){
  button.setAttribute("aria-pressed",String(value===category));
  familyButtons.set(value,button);familyTabs.append(button);
 }
-const q=document.createElement("input");q.type="search";q.placeholder="지원사업 검색 (예: 육아휴직)";q.setAttribute("aria-label","지원사업 검색");list.prepend(familyHeading,familyTabs,q);
+const q=document.createElement("input");q.type="search";q.placeholder="지원사업 검색 (예: 육아휴직)";q.setAttribute("aria-label","지원사업 검색");q.setAttribute("enterkeyhint","search");const searchForm=document.createElement("form");searchForm.className="benefit-search";searchForm.setAttribute("role","search");const searchButton=document.createElement("button");searchButton.type="submit";searchButton.textContent="🔍";searchButton.setAttribute("aria-label","검색");searchForm.append(q,searchButton);let appliedQuery="";list.prepend(familyHeading,familyTabs,searchForm);
 const actions=document.createElement("div");actions.className="benefit-actions";
 const resume=document.createElement("button");resume.type="button";resume.textContent="이어 조회하기";resume.hidden=true;
 const stop=document.createElement("button");stop.type="button";stop.textContent="조회 중지";stop.hidden=true;
@@ -417,7 +418,7 @@ function card(entry){
 }
 function draw(){
  if(!active())return;
- const visible=category===null?[]:ranked.filter(entry=>entry.groups.includes(category)&&String(entry.row["서비스명"]??entry.row.name??"").replace(/\s/g,"").includes(q.value.replace(/\s/g,"")));
+ const visible=category===null?[]:ranked.filter(entry=>entry.groups.includes(category)&&String(entry.row["서비스명"]??entry.row.name??"").replace(/\s/g,"").includes(appliedQuery.replace(/\s/g,"")));
  const complete=isComplete();
  const count=rows.length.toLocaleString("ko-KR"), totalCount=total===null?"":total.toLocaleString("ko-KR");
  const label=FAMILY_CATEGORIES.find(([key])=>key===category)?.[1]??"";
@@ -427,7 +428,7 @@ function draw(){
    (lastError?"\n"+lastError:"")+(savedAt?"\n저장 자료 기준: "+new Date(savedAt).toLocaleString("ko-KR"):"");
  hits.textContent=category===null?"":label+" "+visible.length.toLocaleString("ko-KR")+"건"+(complete?"":" (현재까지 확인)");
  emptyMessage.hidden=visible.length!==0;
- emptyMessage.textContent=category===null?"가족 구성원을 선택해 주세요.":busy?"해당 지원사업을 계속 찾고 있어요.":complete?((region==="전국"?"전국 공통":district||region)+" 관련 지원사업이 없습니다"+(q.value.trim()?" (현재 검색 조건 기준).":".")):"아직 조회된 자료에는 해당 지원사업이 없어요. 전체 목록을 확인하지 못했습니다.";
+ emptyMessage.textContent=category===null?"가족 구성원을 선택해 주세요.":busy?"해당 지원사업을 계속 찾고 있어요.":complete?((region==="전국"?"전국 공통":district||region)+" 관련 지원사업이 없습니다"+(appliedQuery.trim()?" (현재 검색 조건 기준).":".")):"아직 조회된 자료에는 해당 지원사업이 없어요. 전체 목록을 확인하지 못했습니다.";
  // Keep existing cards in place wherever possible so scrolling and expanded details stay usable.
  let position=0;
  for(const entry of visible){
@@ -479,7 +480,7 @@ for(const [value,button] of familyButtons){
    draw();
  };
 }
-q.addEventListener("input",draw);
+searchForm.addEventListener("submit",event=>{event.preventDefault();appliedQuery=q.value.trim();q.blur();draw();});
 resume.onclick=()=>{
  if(blocked){rows=[];page=1;total=null;blocked=false;lastError="";ranked=[];cardCache.clear();cards.replaceChildren();remember();}
  loadPages();
