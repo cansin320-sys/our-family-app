@@ -212,12 +212,12 @@ export function classifyFamilyBenefit(row){
  if(institutionalAudience.test(audience)&&!/개인|가구|가족|이용자|학생|주민|부모|자녀/.test(audience))return [];
  if(/교직원|보육교사|보육교직원|종사자|시설장/.test(name)&&/교직원|보육교사|종사자|시설장/.test(audience||name)&&!/자녀|가족/.test(name))return [];
  const industry=/해양|수산|어촌|귀어|귀농|귀촌|어가|어업인|어업|어선|선원|양식업|양식장|선박|농업인|농업|농가|농축산|축산|영농|농어업|임업|산림산업|기업|산업|제조업|사업자|창업|경영|수출|농촌개발|도시개발|인프라|연구사업/;
- if(industry.test(name)&&!/자녀|학생|장학|학자금|출산|임신|육아휴직|보육|의료비|치료비|건강검진|연금|주거|생계비|생활비|돌봄|간병|교육비|급식|복지급여/.test(name))return [];
- const senior=/노인|어르신|고령자|고령층|할아버지|할머니|경로우대|기초연금|장기요양|노인성질환|65세이상|만65세이상|70세이상|75세이상|80세이상/;
+ if(industry.test(name)&&!/아동수당|자녀|학생|장학|학자금|출산|임신|육아휴직|보육|의료비|치료비|건강검진|연금|주거|생계비|생활비|돌봄|간병|교육비|급식|복지급여/.test(name))return [];
+ const senior=/치매|노인|어르신|고령자|고령층|할아버지|할머니|경로우대|기초연금|장기요양|노인성질환|65세이상|만65세이상|70세이상|75세이상|80세이상/;
  const parent=/임산부|임신부|임신|난임|출산|산모|산후|(?<!한)부모|엄마|아빠|모성|육아휴직|육아기근로시간단축|배우자출산휴가|부모급여|자녀장려금/;
  const young=/영유아|신생아|영아|유아|아동|어린이|어린이집|유치원|보육료|누리과정|아이돌봄|아동수당|첫만남이용권|미취학|취학전/;
  const student=/청소년|학생|초등학교|초등학생|중학교|중학생|고등학교|고등학생|중고등학생|초중고|대학생|대학원생|학자금|장학금|교복|학교급식|입학준비금|입학축하금/;
- const household=/가족|가구|세대|다자녀|다문화가정|한부모가정|한부모가족|조손가정|신혼부부/;
+ const household=/한부모|가족|가구|세대|다자녀|다문화가정|한부모가정|한부모가족|조손가정|신혼부부/;
  function explicit(text){
    const groups=[];
    if(senior.test(text))groups.push("senior");
@@ -230,6 +230,10 @@ export function classifyFamilyBenefit(row){
  // A programme's specific purpose wins over incidental family words in its description.
  // Student/child/parent/senior programmes are not copied into the generic family list.
  const titleGroups=explicit(name);
+ if(/가정양육수당/.test(name))return ["parent","young"];
+ if(/시간제보육|아동수당/.test(name))return ["young"];
+ if(/교육급여/.test(name)&&!/명절|위문금/.test(name))return ["student"];
+ if(/한부모무료법률구조/.test(name))return ["household"];
  if(parent.test(name)&&(/의료기관지원|의료기관설치|강사지원|강사양성|홍보지원|홍보사업|캠페인|기관지원|인력양성/.test(name)||/^(?:지원대상[:：]?)?(?:의료기관|병원|강사|교육기관|사업수행기관)(?:등|및|$)/.test(audience)))return [];
  if(/배우자출산휴가|육아휴직|육아기근로시간단축|부모급여|부모교육|난임|산후|임산부/.test(name))return ["parent"];
  if(/아동수당|첫만남이용권|보육료|아이돌봄|어린이집|유치원/.test(name))return ["young"];
