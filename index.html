@@ -259,7 +259,10 @@ export function benefitRegion(row){
  return {kind:"unknown",regions:[]};
 }
 export function rankBenefits(rows,{region="",district="",age=null,keyword="",familyCategory=null}={}){
-  const tokens=district.trim().split(/\s+/).filter(t=>t&&regionNames.get(t)!==region);
+  const normalizeDistrict=value=>String(value).trim().replace(/청$/,"");
+  const tokens=district.trim().split(/\s+/).filter(t=>t&&regionNames.get(t)!==region).map(normalizeDistrict);
+  const districtSelected=region!=="전국"&&district.trim()!=="";
+
   return rows.map((row,index)=>{
     const name=String(row["서비스명"]??row.name??"");
     const agency=String(row["소관기관명"]??"");
@@ -287,7 +290,13 @@ export function rankBenefits(rows,{region="",district="",age=null,keyword="",fam
     if(row["사용자구분"]==="법인/시설/단체")score-=4;
     const matched=!keyword.trim()||keyword.trim().split(/\s+/).every(s=>all.toLowerCase().includes(s.toLowerCase()));
     const familyMatch=familyCategory===null|| (familyCategory==="all"?groups.length>0:groups.includes(familyCategory));
-    return {row,index,score,tags,groups,matched:matched&&familyMatch&&(region==="전국"?scope.kind==="national":!region||scope.kind!=="local"||scope.regions.includes(region))};
+    // Match the administering jurisdiction exactly; never fall back to national or unknown records.
+    const agencyDistricts=parts.map(normalizeDistrict).filter(t=>/^[가-힣]+[시군구]$/.test(t));
+    const regionMatch=region==="전국"?scope.kind==="national":!region?true:
+      local===region&&scope.kind==="local"&&(districtSelected?
+        tokens.length>0&&tokens.every(t=>agencyDistricts.includes(t)):
+        agencyDistricts.length===0);
+    return {row,index,score,tags,groups,matched:matched&&familyMatch&&regionMatch};
   }).filter(x=>x.matched).sort((a,b)=>(b.tags.includes('전국 공통')?1:0)-(a.tags.includes('전국 공통')?1:0)||b.score-a.score||a.index-b.index);
 }
 export function officialLink(value){
@@ -326,7 +335,7 @@ return;
 if(selected==="benefit"){
 const heading=document.createElement("h3");heading.textContent="정부지원금";
 const conditions=document.createElement("p");conditions.textContent=[region,district,age===""?"나이 미선택":"만 "+Number(age)+"세"].filter(Boolean).join(" · ");
-const note=document.createElement("p");note.textContent="가족 구성원을 선택하면 그 대상에 직접 해당하는 지원사업만 표시해요. 전국 공통 및 선택 지역 사업을 표시하고, 지역 미확인 사업은 별도 표시해요. 나이는 정렬에 활용하며, 지원 자격은 공식 안내에서 확인하세요.";
+const note=document.createElement("p");note.textContent="가족 구성원을 선택하면 그 대상에 직접 해당하는 지원사업만 표시해요. 선택한 행정구역의 사업만 표시해요. 전국 공통 사업은 전국을 선택했을 때만 표시하며, 지역 미확인 사업은 제외해요. 나이는 정렬에 활용하며, 지원 자격은 공식 안내에서 확인하세요.";
 result.append(heading,conditions,note);
 const list=document.createElement("section");
 const status=document.createElement("p");status.setAttribute("role","status");status.className="benefit-status";status.textContent="지원사업을 불러옵니다…";list.append(status);
@@ -418,7 +427,7 @@ function draw(){
    (lastError?"\n"+lastError:"")+(savedAt?"\n저장 자료 기준: "+new Date(savedAt).toLocaleString("ko-KR"):"");
  hits.textContent=category===null?"":label+" "+visible.length.toLocaleString("ko-KR")+"건"+(complete?"":" (현재까지 확인)");
  emptyMessage.hidden=visible.length!==0;
- emptyMessage.textContent=category===null?"가족 구성원을 선택해 주세요.":busy?"해당 지원사업을 계속 찾고 있어요.":complete?"선택한 분류에 맞는 지원사업이 확인되지 않았어요.":"아직 조회된 자료에는 해당 지원사업이 없어요. 전체 목록을 확인하지 못했습니다.";
+ emptyMessage.textContent=category===null?"가족 구성원을 선택해 주세요.":busy?"해당 지원사업을 계속 찾고 있어요.":complete?((region==="전국"?"전국 공통":district||region)+" 관련 지원사업이 없습니다"+(q.value.trim()?" (현재 검색 조건 기준).":".")):"아직 조회된 자료에는 해당 지원사업이 없어요. 전체 목록을 확인하지 못했습니다.";
  // Keep existing cards in place wherever possible so scrolling and expanded details stay usable.
  let position=0;
  for(const entry of visible){
