@@ -203,7 +203,7 @@ function matchesAgeHint(text,age){
   return found;
 }
 export const FAMILY_CATEGORIES=[["senior","할아버지·할머니"],["parent","엄마·아빠"],["young","영유아·아동"],["student","학생"],["household","가족 공통"]];
-const verifiedFamilyAdditions=Object.freeze({"472100000002":"senior","O00088400008":"student","SD0000006936":"parent","300000000139":"parent","302000000125":"parent","305000000136":"parent","309000000138":"parent","319000000162":"parent","333000000377":"parent","347000000106":"parent","349000000127":"parent","350000000127":"parent","351050000111":"parent","352000000119":"parent","353000000191":"parent","354000000129":"parent","355000000123":"parent","356000000101":"parent"});
+const verifiedFamilyAdditions=Object.freeze({"135200000124":"senior","366000000127":"student","398000000112":"parent","408000000549":"student","519000000128":"parent","546000000115":"student","472100000002":"senior","O00088400008":"student","SD0000006936":"parent","300000000139":"parent","302000000125":"parent","305000000136":"parent","309000000138":"parent","319000000162":"parent","333000000377":"parent","347000000106":"parent","349000000127":"parent","350000000127":"parent","351050000111":"parent","352000000119":"parent","353000000191":"parent","354000000129":"parent","355000000123":"parent","356000000101":"parent"});
 export function classifyFamilyBenefit(row){
  const existing=classifyFamilyBenefitBase(row);
  const addition=verifiedFamilyAdditions[String(row["서비스ID"]??"")];
