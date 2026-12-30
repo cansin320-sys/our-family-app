@@ -296,7 +296,7 @@ export function rankBenefits(rows,{region="",district="",age=null,keyword="",fam
     const regionMatch=region==="전국"?scope.kind==="national":!region?true:
       local===region&&scope.kind==="local"&&(districtSelected?
         tokens.length>0&&tokens.every(t=>agencyDistricts.includes(t)):
-        agencyDistricts.length===0);
+        true);
     return {row,index,score,tags,groups,matched:matched&&familyMatch&&regionMatch};
   }).filter(x=>x.matched).sort((a,b)=>(b.tags.includes('전국 공통')?1:0)-(a.tags.includes('전국 공통')?1:0)||b.score-a.score||a.index-b.index);
 }
