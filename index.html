@@ -574,7 +574,14 @@ link.href="https://map.naver.com/p/search/"+encodeURIComponent(query);
 link.target="_blank";
 link.rel="noopener noreferrer";
 link.textContent="네이버 지도 검색 결과 열기";
-result.append(p,link);
+if(selected==="parking"){
+ const appLink=document.createElement("a");
+ const params="query="+encodeURIComponent(query)+"&appname="+encodeURIComponent(location.origin+location.pathname);
+ appLink.href=/Android/i.test(navigator.userAgent)?"intent://search?"+params+"#Intent;scheme=nmap;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.nhn.android.nmap;end":"nmap://search?"+params;
+ appLink.textContent="네이버 지도 앱으로 열기";
+ const appRow=document.createElement("p");appRow.append(appLink);
+ result.append(p,appRow,link);
+}else result.append(p,link);
 };
 </script>
 </body>
