@@ -58,8 +58,10 @@ a{color:#155ac0}
 <main>
 <h1>👨‍👩‍👦‍👦 우리 가족 한눈</h1>
 <p>가족에게 필요한 생활정보를 한눈에!</p>
-<div class="card">
+<div class="card" id="filters" hidden>
 <h2>우리 가족 맞춤 검색</h2>
+<div id="familyChoice" hidden><label>누구를 위한 지원금인가요?</label><div class="family-tabs" id="initialFamily"></div></div>
+<div id="locationFields">
 <label for="region">지역 선택</label>
 <select id="region">
 <option value="">지역을 선택하세요</option><option>전국</option>
@@ -73,12 +75,12 @@ a{color:#155ac0}
 <option>경북</option><option>경남</option>
 <option>제주</option>
 </select>
-<label for="district">상세 지역</label>
+<div id="districtFields"><label for="district">상세 지역 (선택)</label>
 <input id="district" placeholder="예: 성북구, 동구">
-<label for="age">아이 나이</label>
+</div></div><div id="ageFields" hidden><label for="age">아이 나이 (선택)</label>
 <input id="age" type="text" inputmode="numeric" placeholder="만 나이 (선택 입력)">
-</div>
-<div class="card">
+</div><button class="search" id="search" hidden>맞춤 검색하기</button></div>
+<div class="card" id="menuCard">
 <h2>찾을 정보</h2>
 <div class="menu">
 <button data-type="center">🧩 발달지원센터</button>
@@ -89,9 +91,8 @@ a{color:#155ac0}
 <button data-type="nursing">🏡 요양원</button>
 <button data-type="hospital">🏥 요양병원</button>
 </div>
-<button class="search" id="search">맞춤 검색하기</button>
 </div>
-<div class="card" id="result">지역과 메뉴를 선택해 주세요.</div>
+<div class="card" id="result" hidden>지역과 메뉴를 선택해 주세요.</div>
 <p>정부지원금은 정부24 자료를 바탕으로 보여드려요. 지원 자격은 공식 안내에서 확인하세요. 다른 메뉴는 외부 지도에서 열리며 운영시간은 방문 전에 확인하세요. 응급상황에는 119로 연락하세요.</p>
 </main>
 <script type="module">
@@ -318,10 +319,29 @@ async function readCache(){const db=await cacheDB();try{return await new Promise
 async function writeCache(value){const db=await cacheDB();try{await new Promise((resolve,reject)=>{const tx=db.transaction("catalog","readwrite");tx.objectStore("catalog").put(value,"complete");tx.oncomplete=resolve;tx.onabort=tx.onerror=()=>reject(tx.error);});}finally{db.close();}}
 function validCache(c){return c&&Number.isFinite(c.savedAt)&&c.savedAt>0&&c.savedAt<=Date.now()&&Number.isSafeInteger(c.total)&&c.total>0&&Array.isArray(c.rows)&&c.rows.length===c.total&&c.rows.every(row=>row&&typeof(row["서비스명"]??row.name)==="string")&&new Set(c.rows.map(rowKey)).size===c.total;}
 const cacheReady=readCache().then(c=>{if(validCache(c)){savedAt=c.savedAt;benefitCatalog={rows:c.rows,page:Math.ceil(c.total/PAGE_SIZE)+1,total:c.total,blocked:false,lastError:""};}}).catch(()=>{});
-let selected="";
+let selected="", chosenFamily=null;
+const el=id=>document.getElementById(id);
+el("menuCard").after(el("filters"));
+function syncFilters(){
+ const benefit=selected==="benefit", ready=!benefit||chosenFamily!==null;
+ el("filters").hidden=!selected;
+ el("familyChoice").hidden=!benefit;
+ el("locationFields").hidden=!ready;
+ el("region").options[0].textContent=benefit?"선택 안 하면 전국 공통":"지역을 선택하세요";
+ el("districtFields").hidden=!ready||el("region").value==="전국"||!el("region").value;
+ el("ageFields").hidden=!ready||!(benefit?["young","student"].includes(chosenFamily):["center","outing","childcare"].includes(selected));
+ el("search").hidden=!ready;
+}
+for(const [key,label] of FAMILY_CATEGORIES){
+ const b=document.createElement("button");b.type="button";b.textContent=label;b.setAttribute("aria-pressed","false");
+ b.onclick=()=>{chosenFamily=key;for(const peer of el("initialFamily").children)peer.setAttribute("aria-pressed",String(peer===b));el("result").hidden=true;el("result").replaceChildren();syncFilters();};el("initialFamily").append(b);
+}
+el("region").addEventListener("change",()=>{el("district").value="";syncFilters();});
+syncFilters();
 document.querySelectorAll("[data-type]").forEach(btn=>{
 btn.onclick=()=>{
 selected=btn.dataset.type;
+chosenFamily=null;for(const b of el("initialFamily").children)b.setAttribute("aria-pressed","false");el("result").hidden=true;syncFilters();
 document.getElementById("result").replaceChildren(document.createTextNode("맞춤 검색하기를 눌러 주세요."));
 document.querySelectorAll("[data-type]").forEach(b=>{
 b.classList.toggle("active",b===btn);
@@ -329,11 +349,12 @@ b.classList.toggle("active",b===btn);
 };
 });
 document.getElementById("search").onclick=async()=>{
-const region=document.getElementById("region").value;
-const district=document.getElementById("district").value.trim();
-const age=document.getElementById("age").value.trim();
+const region=el("region").value||(selected==="benefit"?"전국":"");
+const district=el("districtFields").hidden?"":el("district").value.trim();
+const age=el("ageFields").hidden?"":el("age").value.trim();
 const result=document.getElementById("result");
-result.replaceChildren();
+result.hidden=false;result.replaceChildren();
+if(selected==="benefit"&&!chosenFamily){result.textContent="가족 구성원을 선택해 주세요.";return;}
 if(age!==""&&(!/^\d+$/.test(age)||!Number.isSafeInteger(Number(age)))){result.textContent="만 나이는 0 이상의 정수로 입력해 주세요.";return;}
 if(!region||!selected){
 result.textContent="지역과 메뉴를 먼저 선택해 주세요.";
@@ -357,14 +378,14 @@ const requestId=Symbol();result.requestId=requestId;
 {
 const familyHeading=document.createElement("p");familyHeading.className="family-count";familyHeading.textContent="가족 구성원 선택";
 const familyTabs=document.createElement("div");familyTabs.className="family-tabs";familyTabs.setAttribute("role","group");familyTabs.setAttribute("aria-label","가족 구성원 선택");
-let category=null;
+let category=chosenFamily;
 const familyButtons=new Map();
 for(const [value,label] of FAMILY_CATEGORIES){
  const button=document.createElement("button");button.type="button";button.textContent=label;
  button.setAttribute("aria-pressed",String(value===category));
  familyButtons.set(value,button);familyTabs.append(button);
 }
-const q=document.createElement("input");q.type="search";q.placeholder="지원사업 검색 (예: 육아휴직)";q.setAttribute("aria-label","지원사업 검색");q.setAttribute("enterkeyhint","search");const searchForm=document.createElement("form");searchForm.className="benefit-search";searchForm.setAttribute("role","search");const searchButton=document.createElement("button");searchButton.type="submit";searchButton.textContent="🔍";searchButton.setAttribute("aria-label","검색");searchForm.append(q,searchButton);let appliedQuery="";list.prepend(familyHeading,familyTabs,searchForm);
+const q=document.createElement("input");q.type="search";q.placeholder="지원사업 검색 (예: 육아휴직)";q.setAttribute("aria-label","지원사업 검색");q.setAttribute("enterkeyhint","search");const searchForm=document.createElement("form");searchForm.className="benefit-search";searchForm.setAttribute("role","search");const searchButton=document.createElement("button");searchButton.type="submit";searchButton.textContent="🔍";searchButton.setAttribute("aria-label","검색");searchForm.append(q,searchButton);let appliedQuery="";list.prepend(searchForm);
 const actions=document.createElement("div");actions.className="benefit-actions";
 const resume=document.createElement("button");resume.type="button";resume.textContent="이어 조회하기";resume.hidden=true;
 const stop=document.createElement("button");stop.type="button";stop.textContent="조회 중지";stop.hidden=true;
