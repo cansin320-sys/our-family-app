@@ -349,6 +349,96 @@ b.classList.toggle("active",b===btn);
 });
 };
 });
+// Separate official childcare information; never merge with Naver search results.
+const CHILDCARE_DISTRICTS=new Set("종로구 중구 용산구 성동구 광진구 동대문구 중랑구 성북구 강북구 도봉구 노원구 은평구 서대문구 마포구 양천구 강서구 구로구 금천구 영등포구 동작구 관악구 서초구 강남구 송파구 강동구".split(" "));
+const CHILDCARE_LABELS=["운영 중","개원 전","휴원","폐원","운영 여부 미확인"];
+const childcareSource="https://data.seoul.go.kr/dataList/OA-20300/S/1/datasetView.do?tab=A";
+const childcareSBSource="https://data.seoul.go.kr/dataList/OA-20308/S/1/datasetView.do?tab=A";
+function childcareSelection(input){
+ const tokens=input.trim().split(/\s+/).filter(Boolean).filter(x=>!["서울","서울시","서울특별시"].includes(x));
+ const district=tokens.find(x=>CHILDCARE_DISTRICTS.has(x))||"";
+ return {district,detail:tokens.filter(x=>x!==district).join(" ")};
+}
+function validChildcare(data,district){
+ return data&&data.status==="OK"&&data.scope===(district||"서울")&&data.source===(district==="성북구"?childcareSBSource:childcareSource)&&Number.isFinite(data.fetchedAt)&&data.fetchedAt>0&&data.fetchedAt<=Date.now()+60000&&Array.isArray(data.data)&&data.totalCount===data.data.length&&data.data.every(r=>r&&["id","name","district","type","address","phone","rawStatus","status","baseDate"].every(k=>typeof r[k]==="string")&&r.id&&r.name&&CHILDCARE_DISTRICTS.has(r.district)&&(!district||r.district===district)&&CHILDCARE_LABELS.includes(r.status))&&new Set(data.data.map(r=>r.id)).size===data.data.length;
+}
+function childcareReadCache(key,district){try{const stored=JSON.parse(localStorage.getItem(key));return validChildcare(stored,district)?stored:null;}catch{return null;}}
+function childcareWriteCache(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch{}}
+async function childcareFetch(district,signal,fetcher=fetch){
+ const url=new URL("/childcare",WORKER_URL);if(district)url.searchParams.set("district",district);
+ const res=await fetcher(url.toString(),{signal,credentials:"omit",cache:"no-store"});
+ if(!res.ok)throw Error("공식 어린이집 서버 응답 오류 (HTTP "+res.status+")");
+ const data=await res.json();if(!validChildcare(data,district))throw Error("공식 어린이집 목록 형식 오류");return data;
+}
+function showChildcare(result,region,locationText){
+ const section=document.createElement("section"); section.className="benefit-item";
+ const heading=document.createElement("h3");heading.textContent="서울시 공식 어린이집 운영 현황";
+ const source=document.createElement("a");source.href=childcareSource;source.textContent="자료 출처: 서울 열린데이터광장 (원본: 어린이집정보공개포털)";source.target="_blank";source.rel="noopener noreferrer";
+ const note=document.createElement("p");note.textContent="위 네이버 지도 검색과 별개의 공식 목록입니다. 운영 현황은 자료 기준일 정보이며 실시간 영업 여부가 아닙니다.";
+ const info=document.createElement("p");info.className="benefit-status";info.setAttribute("role","status");
+ section.append(heading,note,source,info);result.append(section);
+ if(region!=="서울"){info.textContent="공식 운영 현황 자동 조회는 현재 서울시만 지원합니다. 다른 지역은 위 지도 검색을 이용해 주세요.";return;}
+ const {district,detail}=childcareSelection(locationText),scope=district||"서울 전체";
+ source.href=district==="성북구"?childcareSBSource:childcareSource;
+ const key="family-childcare-v1-"+(district||"seoul");
+ const controls=document.createElement("div");controls.className="benefit-actions";
+ const refresh=document.createElement("button");refresh.type="button";refresh.textContent="다시 조회";
+ const filter=document.createElement("select");filter.setAttribute("aria-label","어린이집 운영 상태 필터");
+ for(const value of ["전체",...CHILDCARE_LABELS]){const o=document.createElement("option");o.value=value;o.textContent=value;filter.append(o);}
+ const search=document.createElement("input");search.type="search";search.placeholder="어린이집 이름 또는 주소";search.setAttribute("aria-label","어린이집 이름 또는 주소 검색");search.value=detail;
+ const searchButton=document.createElement("button");searchButton.type="button";searchButton.textContent="검색";
+ const list=document.createElement("div");
+ const count=document.createElement("p");count.className="family-count";
+ const more=document.createElement("button");more.type="button";more.textContent="더 보기";more.hidden=true;
+ controls.append(refresh,filter,search,searchButton);section.append(controls,count,list,more);
+ let catalog=childcareReadCache(key,district),limit=30,controller=null,currentTerm=detail,requestSeq=0;
+ const render=()=>{
+  list.replaceChildren();more.hidden=true;count.textContent="";
+  if(!catalog)return;
+  const term=currentTerm.trim().toLowerCase();
+  const matches=catalog.data.filter(r=>(filter.value==="전체"||r.status===filter.value)&&(!term||term.split(/\s+/).every(t=>(r.name+" "+r.address+" "+r.district).toLowerCase().includes(t))));
+  count.textContent=scope+" · "+matches.length.toLocaleString("ko-KR")+"곳";
+  const sorted=matches.slice().sort((a,b)=>a.name.localeCompare(b.name,"ko")||a.id.localeCompare(b.id));
+  for(const r of sorted.slice(0,limit)){
+   const card=document.createElement("article");card.className="benefit-item";
+   const title=document.createElement("h4");title.textContent=r.name;
+   const status=document.createElement("p");status.textContent=r.status+" (공식 원문: "+(r.rawStatus||"값 없음")+")";status.style.fontWeight="bold";
+   const address=document.createElement("p");address.textContent=[r.district,r.type,r.address].filter(Boolean).join(" · ");
+   const date=document.createElement("p");date.textContent="데이터 기준일: "+(r.baseDate||"미제공");
+   card.append(title,status,address,date);
+   if(r.phone){const phone=document.createElement("p");phone.textContent="전화: "+r.phone;card.append(phone);}
+   list.append(card);
+  }
+  if(!matches.length){const empty=document.createElement("p");empty.textContent="조건에 맞는 공식 자료가 없습니다. 검색어와 운영 상태를 확인해 주세요.";list.append(empty);}
+  more.hidden=matches.length<=limit;
+ };
+ const statusTime=()=>new Date(catalog.fetchedAt).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"});
+ const update=async()=>{
+  const seq=++requestSeq;
+  controller?.abort();controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),35000);
+  refresh.disabled=true;info.dataset.warning="false";
+  info.textContent=catalog?"저장된 자료 표시 중 · 마지막 정상 조회: "+statusTime()+" · 최신 정보 확인 중…":"서울시 공식 자료를 불러오는 중…";
+  render();
+  try{
+    const data=await childcareFetch(district,controller.signal);
+    if(seq!==requestSeq||!section.isConnected)return;
+    catalog=data;childcareWriteCache(key,data);
+    info.textContent="마지막 정상 조회: "+statusTime()+" (한국 시간)";
+  }catch{
+    if(seq!==requestSeq||!section.isConnected)return;
+    info.dataset.warning="true";
+    info.textContent=catalog?"갱신 실패 · 저장된 자료를 표시합니다. 마지막 정상 조회: "+statusTime():"공식 어린이집 자료를 불러오지 못했습니다. 지도 검색은 계속 사용할 수 있어요.";
+  }finally{
+    clearTimeout(timeout);
+    if(seq===requestSeq&&section.isConnected){refresh.disabled=false;render();}
+  }
+ };
+ const searchNow=()=>{currentTerm=search.value;limit=30;render();};
+ searchButton.onclick=searchNow;search.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();searchNow();}});
+ filter.onchange=()=>{limit=30;render();};more.onclick=()=>{limit+=30;render();};refresh.onclick=update;
+ update();
+}
+
 document.getElementById("search").onclick=async()=>{
 const region=el("region").value||(selected==="benefit"?"전국":"");
 const district=el("districtFields").hidden?"":el("district").value.trim();
@@ -581,7 +671,7 @@ if(selected==="parking"){
  appLink.textContent="네이버 지도 앱으로 열기";
  const appRow=document.createElement("p");appRow.append(appLink);
  result.append(p,appRow,link);
-}else result.append(p,link);
+}else {result.append(p,link);if(selected==="childcare")showChildcare(result,region,district);}
 };
 </script>
 </body>
